@@ -17,7 +17,7 @@ public sealed record RecorderOptions
     public string OutputDirectory { get; init; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Rawr");
 
-    public string FilenameFormat { get; init; } = "Rawr %CCYY-%MM-%DD %hh-%mm-%ss";
+    public string FilenameFormat { get; init; } = "rawr-Clip-%CCYY%MM%DD%hh%mm%ss";
 
     public GameTarget? Window { get; init; }
 

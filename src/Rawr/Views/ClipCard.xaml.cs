@@ -56,7 +56,53 @@ public partial class ClipCard : UserControl
 
     private void OnCardClick(object sender, MouseButtonEventArgs e)
     {
+        if (e.Handled || NameBox.IsVisible) return;
         if (Item is { } item) App.Instance.ShowEditor(item.FilePath);
+    }
+
+    private void OnNameClick(object sender, MouseButtonEventArgs e)
+    {
+        if (Item is not { } item) return;
+        e.Handled = true;
+        NameBox.Text = item.Name;
+        NameText.Visibility = Visibility.Hidden;
+        NameBox.Visibility = Visibility.Visible;
+        NameBox.Focus();
+        NameBox.SelectAll();
+    }
+
+#if DEBUG
+    internal void DebugBeginRename() => OnNameClick(NameText, new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = MouseLeftButtonUpEvent });
+#endif
+
+    private async void OnNameKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            await CommitRenameAsync();
+        }
+        else if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            EndRename();
+        }
+    }
+
+    private async void OnNameLostFocus(object sender, KeyboardFocusChangedEventArgs e) => await CommitRenameAsync();
+
+    private async Task CommitRenameAsync()
+    {
+        if (!NameBox.IsVisible || Item is not { } item) return;
+        var name = NameBox.Text;
+        EndRename();
+        await App.Instance.Clips.RenameAsync(item, name);
+    }
+
+    private void EndRename()
+    {
+        NameBox.Visibility = Visibility.Collapsed;
+        NameText.Visibility = Visibility.Visible;
     }
 
     private void OnFavoriteClick(object sender, RoutedEventArgs e)

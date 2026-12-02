@@ -616,7 +616,9 @@ public partial class App : Application
 
     private void OnClipSaved(string path)
     {
-        ClipSourceStore.Write(path, CurrentClipSource());
+        var source = CurrentClipSource();
+        path = NameClip(path, source);
+        ClipSourceStore.Write(path, source);
         var settings = Settings.Recorder;
         if (settings.PlaySounds) Sounds?.Play(ClipSound.Saved, settings.SavedSoundPath, settings.SoundVolume);
 
@@ -634,6 +636,25 @@ public partial class App : Application
         Clips.ScheduleRefresh();
         ClipSaved?.Invoke(path);
         if (settings.OpenEditorAfterSave) ShowEditor(path);
+    }
+
+    private static string NameClip(string path, ClipSource source)
+    {
+        var folder = Path.GetDirectoryName(path);
+        if (folder is null || !File.Exists(path)) return path;
+        var stem = ClipNames.Stem(source.Kind == ClipSourceKind.Screen ? "Desktop" : source.Name, DateTime.Now);
+        var target = ClipNames.Unique(folder, stem, Path.GetExtension(path), current: path);
+        if (string.Equals(target, path, StringComparison.OrdinalIgnoreCase)) return path;
+        try
+        {
+            File.Move(path, target);
+            return target;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warn($"Could not rename {Path.GetFileName(path)}: {ex.Message}");
+            return path;
+        }
     }
 
     private void RefreshStatus()

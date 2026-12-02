@@ -14,16 +14,13 @@ public static class TimelapseFile
         (uint)Math.Max(1, Math.Round(canvasFps * speed / OutputFps));
 
     public static string NewRawPath(string folder, DateTime now) =>
-        Path.Combine(folder, string.Create(CultureInfo.InvariantCulture, $".Rawr Timelapse {now:yyyy-MM-dd HH-mm-ss}.rawr-raw.mp4"));
+        Path.Combine(folder, $".{ClipNames.Stem("Timelapse", now)}.rawr-raw.mp4");
 
     public static string FinalPathFor(string rawPath)
     {
         var folder = Path.GetDirectoryName(rawPath)!;
         var name = Path.GetFileName(rawPath).TrimStart('.').Replace(".rawr-raw", string.Empty, StringComparison.Ordinal);
-        var stem = Path.GetFileNameWithoutExtension(name);
-        var path = Path.Combine(folder, name);
-        for (var i = 2; File.Exists(path); i++) path = Path.Combine(folder, $"{stem} ({i}).mp4");
-        return path;
+        return ClipNames.Unique(folder, Path.GetFileNameWithoutExtension(name), ".mp4");
     }
 
     public static async Task SpeedUpAsync(string ffmpeg, string rawPath, string finalPath, int speed, CancellationToken ct = default)

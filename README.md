@@ -25,6 +25,7 @@ A small card in the top-left corner that never steals focus and, by default, **s
   - The "out of focus" picture is sampled every 2 s instead of copying every frame back from the GPU.
   - Saving waits as long as the encoder keeps making progress, even on a busy PC; only an encoder that has completely stopped counts as stuck and restarts the recorder.
 - **Global hotkey** (`F8` by default) to save the last *N* seconds, optionally **keeping recording** for a few more seconds after pressing it.
+- Clips are named after the game and the minute they were saved, like `rawr-Roblox-202612020236.mp4` (`Desktop` when the screen is recorded, `Timelapse` for timelapses).
 - Clip tracks: **Mix**, **Desktop** (or **Game** with "game audio only"), **Mic** and **Discord** (per-application capture). The editor turns off, by default, tracks that would duplicate sound.
 - **Sounds** when Rawr starts, when the hotkey is pressed and when the clip is saved (built-in or custom, each can be turned off), and a notification you can click to edit the clip.
 - **Settings**: resolution, fps, quality, encoder, audio devices and volumes, folder, **storage limit** (deletes the oldest clips), start with Windows, language.
@@ -56,7 +57,7 @@ A small card in the top-left corner that never steals focus and, by default, **s
 
 - All clips in the folder as cards with a thumbnail, duration, date ("5 min ago") and size. It also opens with a double click on the tray icon.
 - Search by name, sort by newest / oldest / largest, total size against the storage limit.
-- Click to edit; on hover, *Show in folder* and *Move to Recycle Bin*.
+- Click to edit, or click the name to rename the clip; on hover, *Show in folder* and *Move to Recycle Bin*.
 - Refreshes by itself when a clip is saved or the folder changes. Thumbnails are generated once and kept in `%LOCALAPPDATA%\Kiisum!\Rawr\thumbs`.
 - **Virtualized**: only visible rows exist, thumbnails are created when a card scrolls into view and at most 120 stay in memory. With 300 clips: ~105 MB when opened and ~140 MB after scrolling through all of them (previously 182 MB and 233 MB, growing with every clip).
 

@@ -94,6 +94,45 @@ public sealed class ClipsService
         Changed?.Invoke();
     }
 
+    public async Task<bool> RenameAsync(ClipItemViewModel item, string newName)
+    {
+        newName = newName.Trim();
+        if (newName == item.Name) return true;
+        if (!ClipNames.IsValidName(newName))
+        {
+            Notice?.Invoke(Loc.T("gallery.renameInvalid"), true);
+            return false;
+        }
+
+        var folder = Path.GetDirectoryName(item.FilePath)!;
+        var target = Path.Combine(folder, newName + Path.GetExtension(item.FilePath));
+        if (File.Exists(target) && !string.Equals(target, item.FilePath, StringComparison.OrdinalIgnoreCase))
+        {
+            Notice?.Invoke(Loc.F("gallery.renameExists", newName), true);
+            return false;
+        }
+
+        try
+        {
+            await Task.Run(() => File.Move(item.FilePath, target));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Notice?.Invoke(Loc.F("gallery.renameFailed", item.Name, ex.Message), true);
+            return false;
+        }
+
+        var index = _settings.Favorites.FindIndex(p => string.Equals(p, item.FilePath, StringComparison.OrdinalIgnoreCase));
+        if (index >= 0)
+        {
+            _settings.Favorites[index] = target;
+            _settings.Save();
+        }
+
+        await RefreshAsync();
+        return true;
+    }
+
     public async Task DeleteAsync(ClipItemViewModel item)
     {
         try

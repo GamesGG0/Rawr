@@ -18,9 +18,9 @@ public class TimelapseTests
     public void RawFileIsHiddenFromTheGallery_AndTheFinalNameIsClean()
     {
         var raw = TimelapseFile.NewRawPath(@"C:\Clips", new DateTime(2026, 12, 1, 3, 4, 5));
-        Assert.Equal(@"C:\Clips\.Rawr Timelapse 2026-12-01 03-04-05.rawr-raw.mp4", raw);
+        Assert.Equal(@"C:\Clips\.rawr-Timelapse-202612010304.rawr-raw.mp4", raw);
         Assert.True(ClipLibrary.IsTemporary(Path.GetFileName(raw)));
-        Assert.Equal(@"C:\Clips\Rawr Timelapse 2026-12-01 03-04-05.mp4", TimelapseFile.FinalPathFor(raw));
+        Assert.Equal(@"C:\Clips\rawr-Timelapse-202612010304.mp4", TimelapseFile.FinalPathFor(raw));
     }
 
     [Fact]

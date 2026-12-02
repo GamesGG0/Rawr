@@ -64,7 +64,12 @@
                             ToolTip="{l:T gallery.delete}" Margin="6,0,0,0"/>
                 </StackPanel>
             </Grid>
-            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="12,10,12,0" TextTrimming="CharacterEllipsis"/>
+            <Grid Margin="12,10,12,0">
+                <TextBlock x:Name="NameText" Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Cursor="IBeam"
+                           HorizontalAlignment="Left" ToolTip="{l:T gallery.rename.tip}" MouseLeftButtonUp="OnNameClick"/>
+                <TextBox x:Name="NameBox" Style="{StaticResource InputBox}" FontWeight="SemiBold" Margin="-6,-4,-6,-4" Padding="5,3"
+                         Visibility="Collapsed" KeyDown="OnNameKeyDown" LostKeyboardFocus="OnNameLostFocus"/>
+            </Grid>
             <TextBlock Text="{Binding Details}" Foreground="{DynamicResource TextMutedBrush}" FontSize="12" Margin="12,3,12,0"
                        TextTrimming="CharacterEllipsis"/>
         </StackPanel>

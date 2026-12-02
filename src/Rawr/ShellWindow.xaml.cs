@@ -340,6 +340,18 @@ public partial class ShellWindow : Window
         else if (args.Contains("--debug-recorder"))
         {
             for (var i = 0; i < 150 && App.Instance.Recorder?.State != RecorderState.Recording; i++) await Task.Delay(100);
+            if (args.Contains("--debug-save-clip") && App.Instance.Recorder is { } saver)
+            {
+                await Task.Delay(int.TryParse(Get("--debug-save-delay"), out var delay) ? delay : 1500);
+                var saved = new TaskCompletionSource<string?>();
+                saver.ClipSaved += path => saved.TrySetResult(path);
+                saver.SaveFailed += _ => saved.TrySetResult(null);
+                await saver.SaveClipAsync();
+                await saved.Task.WaitAsync(TimeSpan.FromSeconds(60));
+                await Task.Delay(500);
+                Core.Diagnostics.Log.Info($"DEBUG clips folder: {string.Join(", ", Directory.GetFiles(App.Instance.Settings.Recorder.ResolvedClipsFolder).Select(Path.GetFileName))}");
+                await App.Instance.Clips.RefreshAsync();
+            }
         }
 
         switch (Get("--debug-page"))
@@ -376,6 +388,31 @@ public partial class ShellWindow : Window
         await WaitForVisibleThumbnails();
         var clips = App.Instance.Clips;
         Core.Diagnostics.Log.Info($"DEBUG shell opened: {clips.All.Count} clips, {clips.All.Count(c => c.VisibleCount > 0)} cards realized, {clips.ThumbnailsInMemory} thumbnails in memory");
+
+        if (Get("--debug-rename") is { } newName && clips.All.FirstOrDefault() is { } first)
+        {
+            var renamed = await clips.RenameAsync(first, newName);
+            Core.Diagnostics.Log.Info($"DEBUG rename {renamed}: {string.Join(", ", clips.All.Select(c => c.Name))}");
+            await WaitForVisibleThumbnails();
+        }
+
+        if (args.Contains("--debug-rename-edit") && FindCard(this) is { } firstCard)
+        {
+            firstCard.DebugBeginRename();
+            await Task.Delay(300);
+        }
+
+        static ClipCard? FindCard(DependencyObject parent)
+        {
+            for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = System.Windows.Media.VisualTreeHelper.GetChild(parent, i);
+                if (child is ClipCard found) return found;
+                if (FindCard(child) is { } nested) return nested;
+            }
+
+            return null;
+        }
 
         if (args.Contains("--debug-gallery-scroll") && PageHost.Content is ClipsView view && view.Scroller is { } scroller)
         {
