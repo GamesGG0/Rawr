@@ -1,0 +1,12 @@
+﻿<Project>
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <Product>Rawr</Product>
+    <Version>0.8.1</Version>
+    <RawrRepository>PanConKisu/Rawr</RawrRepository>
+    <RawrErrorReportDsn>https://4e71206dc029d727a79c14a4994846ea@o4512528252993537.ingest.us.sentry.io/4512528264658944</RawrErrorReportDsn>
+    <SatelliteResourceLanguages>en;es</SatelliteResourceLanguages>
+  </PropertyGroup>
+</Project>

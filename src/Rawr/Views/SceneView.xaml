@@ -1,0 +1,404 @@
+<UserControl x:Class="Rawr.Views.SceneView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:Rawr.Localization"
+             xmlns:c="clr-namespace:Rawr.Controls"
+             Focusable="True" FocusVisualStyle="{x:Null}">
+    <UserControl.Resources>
+        <Style x:Key="Chip" TargetType="ToggleButton">
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource StrokeBrush}"/>
+            <Setter Property="MinWidth" Value="32"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="Padding" Value="8,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1" CornerRadius="7" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SurfaceHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectionFillBrush}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.45"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="RowToggle" TargetType="ToggleButton">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="Width" Value="26"/>
+            <Setter Property="Height" Value="26"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SurfaceHoverBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="Num" TargetType="TextBox" BasedOn="{StaticResource InputBox}">
+            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="TextAlignment" Value="Right"/>
+            <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+        </Style>
+
+        <Style x:Key="Prop" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Margin" Value="0,12,0,5"/>
+        </Style>
+
+        <Style x:Key="Unit" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="6,0,10,0"/>
+        </Style>
+
+        <Style x:Key="PanelTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="330"/>
+        </Grid.ColumnDefinitions>
+
+        <Grid Margin="0,0,18,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <Grid Margin="0,0,0,12">
+                <StackPanel Orientation="Horizontal">
+                    <Button Click="OnAddImageClick" ToolTip="{l:T scene.add.image.tip}" Margin="0,0,8,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xEB9F;" FontFamily="{StaticResource IconFont}" FontSize="14" VerticalAlignment="Center"/>
+                            <TextBlock Text="{l:T scene.add.image}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Click="OnAddTextClick" ToolTip="{l:T scene.add.text.tip}" Margin="0,0,8,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8D2;" FontFamily="{StaticResource IconFont}" FontSize="14" VerticalAlignment="Center"/>
+                            <TextBlock Text="{l:T scene.add.text}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Click="OnAddBrowserClick" ToolTip="{l:T scene.add.browser.tip}" Margin="0,0,16,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE774;" FontFamily="{StaticResource IconFont}" FontSize="14" VerticalAlignment="Center"/>
+                            <TextBlock Text="{l:T scene.add.browser}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="UndoButton" Style="{StaticResource IconButton}" Content="&#xE7A7;" ToolTip="{l:T scene.undo}" Click="OnUndoClick"/>
+                    <Button x:Name="RedoButton" Style="{StaticResource IconButton}" Content="&#xE7A6;" ToolTip="{l:T scene.redo}" Click="OnRedoClick"/>
+                </StackPanel>
+                <CheckBox x:Name="EnabledSwitch" Style="{StaticResource SwitchStyle}" Content="{l:T scene.enabled}" ToolTip="{l:T scene.enabled.tip}"
+                          HorizontalAlignment="Right" VerticalAlignment="Center" Checked="OnEnabledChanged" Unchecked="OnEnabledChanged"/>
+            </Grid>
+
+            <Border Grid.Row="1" CornerRadius="12" Background="#101014" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" ClipToBounds="True">
+                <Grid>
+                    <c:SceneCanvas x:Name="Canvas" Margin="10"/>
+                    <Border x:Name="EmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="460" Padding="26,22"
+                            CornerRadius="14" Background="#E61A1A20" BorderBrush="#33FFFFFF" BorderThickness="1">
+                        <StackPanel>
+                            <TextBlock Text="&#xE81E;" FontFamily="{StaticResource IconFont}" FontSize="30" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center"/>
+                            <TextBlock Text="{l:T scene.empty.title}" FontSize="18" FontWeight="SemiBold" Foreground="White" HorizontalAlignment="Center" Margin="0,10,0,6"/>
+                            <TextBlock Text="{l:T scene.empty.sub}" Foreground="#C8FFFFFF" TextWrapping="Wrap" TextAlignment="Center" LineHeight="19"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,0">
+                                <Button Click="OnAddImageClick" Margin="0,0,8,0" Content="{l:T scene.add.image}"/>
+                                <Button Click="OnAddTextClick" Margin="0,0,8,0" Content="{l:T scene.add.text}"/>
+                                <Button Click="OnAddBrowserClick" Content="{l:T scene.add.browser}"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Row="2" Margin="2,10,2,0">
+                <TextBlock Text="{l:T scene.hint}" Foreground="{DynamicResource TextMutedBrush}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,0,130,0"/>
+                <TextBlock x:Name="CanvasSizeText" Foreground="{DynamicResource TextMutedBrush}" FontSize="12" HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular"/>
+            </Grid>
+        </Grid>
+
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <Border Style="{StaticResource Card}" Padding="12">
+                <StackPanel>
+                    <Grid Margin="4,0,0,8">
+                        <TextBlock Text="{l:T scene.layers}" Style="{StaticResource PanelTitle}" VerticalAlignment="Center"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button x:Name="UpButton" Style="{StaticResource IconButton}" Width="30" Height="30" Content="&#xE74A;" ToolTip="{l:T scene.layer.up}" Click="OnUpClick"/>
+                            <Button x:Name="DownButton" Style="{StaticResource IconButton}" Width="30" Height="30" Content="&#xE74B;" ToolTip="{l:T scene.layer.down}" Click="OnDownClick"/>
+                            <Button x:Name="DuplicateButton" Style="{StaticResource IconButton}" Width="30" Height="30" Content="&#xE8C8;" ToolTip="{l:T scene.layer.duplicate}" Click="OnDuplicateClick"/>
+                            <Button x:Name="DeleteButton" Style="{StaticResource IconButton}" Width="30" Height="30" Content="&#xE74D;" ToolTip="{l:T scene.layer.delete}" Click="OnDeleteClick"/>
+                        </StackPanel>
+                    </Grid>
+                    <ListBox x:Name="LayerList" MaxHeight="200" MinHeight="44" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource TextBrush}"
+                             SelectionChanged="OnLayerListSelectionChanged" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Padding" Value="6,3"/>
+                                <Setter Property="Margin" Value="0,0,0,2"/>
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="Bd" CornerRadius="8" Padding="{TemplateBinding Padding}" Background="Transparent"
+                                                    BorderThickness="1.5" BorderBrush="Transparent">
+                                                <ContentPresenter/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SurfaceHoverBrush}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectionFillBrush}"/>
+                                                    <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="24"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ToggleButton Style="{StaticResource RowToggle}" IsChecked="{Binding Visible}" Content="{Binding VisibleGlyph}"
+                                                  ToolTip="{l:T scene.layer.visible}"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="13"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource AccentTextBrush}"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding Name}" Margin="6,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                               Opacity="{Binding RowOpacity}"/>
+                                    <ToggleButton Grid.Column="3" Style="{StaticResource RowToggle}" IsChecked="{Binding Locked}" Content="{Binding LockGlyph}"
+                                                  ToolTip="{l:T scene.layer.lock}"/>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Row="1" Style="{StaticResource Card}" Padding="0" Margin="0,12,0,0">
+                <ScrollViewer x:Name="PropsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="16,14,16,16">
+                    <StackPanel>
+                        <TextBlock Text="{l:T scene.props}" Style="{StaticResource PanelTitle}"/>
+                        <TextBlock x:Name="NoSelection" Text="{l:T scene.props.none}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+
+                        <StackPanel x:Name="Props">
+                            <TextBlock Text="{l:T scene.prop.name}" Style="{StaticResource Prop}"/>
+                            <TextBox x:Name="NameBox" Style="{StaticResource InputBox}" Padding="8,5" LostFocus="OnNameCommit" KeyDown="OnNameKeyDown"/>
+
+                            <TextBlock Text="{l:T scene.prop.position}" Style="{StaticResource Prop}"/>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="X" Style="{StaticResource Unit}" Margin="0,0,6,0"/>
+                                <TextBox x:Name="XBox" Style="{StaticResource Num}" Width="76"/>
+                                <TextBlock Text="Y" Style="{StaticResource Unit}" Margin="14,0,6,0"/>
+                                <TextBox x:Name="YBox" Style="{StaticResource Num}" Width="76"/>
+                                <TextBlock Text="px" Style="{StaticResource Unit}"/>
+                            </StackPanel>
+
+                            <TextBlock Text="{l:T scene.prop.size}" Style="{StaticResource Prop}"/>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="W" Style="{StaticResource Unit}" Margin="0,0,4,0"/>
+                                <TextBox x:Name="WBox" Style="{StaticResource Num}" Width="76"/>
+                                <TextBlock Text="H" Style="{StaticResource Unit}" Margin="14,0,5,0"/>
+                                <TextBox x:Name="HBox" Style="{StaticResource Num}" Width="76"/>
+                                <TextBlock Text="px" Style="{StaticResource Unit}"/>
+                            </StackPanel>
+
+                            <TextBlock Text="{l:T scene.prop.rotation}" Style="{StaticResource Prop}"/>
+                            <DockPanel>
+                                <TextBox x:Name="RotationBox" DockPanel.Dock="Right" Style="{StaticResource Num}" Width="72" Margin="10,0,0,0"/>
+                                <Slider x:Name="RotationSlider" Minimum="-180" Maximum="180" VerticalAlignment="Center" ValueChanged="OnRotationSlider"
+                                        Thumb.DragCompleted="OnSliderCommit" PreviewMouseLeftButtonUp="OnSliderMouseUp" IsMoveToPointEnabled="True"/>
+                            </DockPanel>
+
+                            <TextBlock Text="{l:T scene.prop.opacity}" Style="{StaticResource Prop}"/>
+                            <DockPanel>
+                                <TextBox x:Name="OpacityBox" DockPanel.Dock="Right" Style="{StaticResource Num}" Width="72" Margin="10,0,0,0"/>
+                                <Slider x:Name="OpacitySlider" Minimum="0" Maximum="100" VerticalAlignment="Center" ValueChanged="OnOpacitySlider"
+                                        Thumb.DragCompleted="OnSliderCommit" PreviewMouseLeftButtonUp="OnSliderMouseUp" IsMoveToPointEnabled="True"/>
+                            </DockPanel>
+
+                            <WrapPanel Margin="0,12,0,0">
+                                <ToggleButton x:Name="FlipXButton" Style="{StaticResource Chip}" ToolTip="{l:T scene.prop.flipX}" Margin="0,0,6,6" Click="OnFlipClick">
+                                    <TextBlock Text="&#xE8AB;" FontFamily="{StaticResource IconFont}"/>
+                                </ToggleButton>
+                                <ToggleButton x:Name="FlipYButton" Style="{StaticResource Chip}" ToolTip="{l:T scene.prop.flipY}" Margin="0,0,6,6" Click="OnFlipClick">
+                                    <TextBlock Text="&#xE8AB;" FontFamily="{StaticResource IconFont}">
+                                        <TextBlock.LayoutTransform>
+                                            <RotateTransform Angle="90"/>
+                                        </TextBlock.LayoutTransform>
+                                    </TextBlock>
+                                </ToggleButton>
+                                <Button Content="{l:T scene.prop.center}" Padding="10,5" Margin="0,0,6,6" Click="OnCenterClick"/>
+                                <Button x:Name="FillButton" Content="{l:T scene.prop.fill}" ToolTip="{l:T scene.prop.fill.tip}" Padding="10,5" Margin="0,0,6,6" Click="OnFillClick"/>
+                            </WrapPanel>
+
+                            <StackPanel x:Name="TextPanel">
+                                <Border BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,1,0,0" Margin="0,10,0,0"/>
+                                <TextBlock Text="{l:T scene.text.section}" Style="{StaticResource PanelTitle}" Margin="0,12,0,0"/>
+                                <TextBlock Text="{l:T scene.text.hint}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,4,0,8"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                    <ToggleButton x:Name="BoldButton" Style="{StaticResource Chip}" ToolTip="{l:T scene.text.bold}" Margin="0,0,4,0" Click="OnBoldClick">
+                                        <TextBlock Text="B" FontWeight="Bold"/>
+                                    </ToggleButton>
+                                    <ToggleButton x:Name="ItalicButton" Style="{StaticResource Chip}" ToolTip="{l:T scene.text.italic}" Margin="0,0,4,0" Click="OnItalicClick">
+                                        <TextBlock Text="I" FontStyle="Italic" FontFamily="Georgia"/>
+                                    </ToggleButton>
+                                    <ToggleButton x:Name="UnderlineButton" Style="{StaticResource Chip}" ToolTip="{l:T scene.text.underline}" Margin="0,0,10,0" Click="OnUnderlineClick">
+                                        <TextBlock Text="U" TextDecorations="Underline"/>
+                                    </ToggleButton>
+                                    <c:ColorButton x:Name="TextColorButton" ToolTip="{l:T scene.text.color}" Width="44" Height="30"/>
+                                </StackPanel>
+                                <RichTextBox x:Name="TextEditor" MinHeight="70" MaxHeight="160" Padding="6" BorderThickness="1" BorderBrush="{DynamicResource StrokeBrush}"
+                                             AcceptsReturn="True" VerticalScrollBarVisibility="Auto" IsInactiveSelectionHighlightEnabled="True"
+                                             SelectionBrush="{DynamicResource AccentBrush}" TextChanged="OnRichTextChanged" SelectionChanged="OnRichSelectionChanged"
+                                             LostKeyboardFocus="OnRichLostFocus"/>
+
+                                <TextBlock Text="{l:T scene.text.font}" Style="{StaticResource Prop}"/>
+                                <ComboBox x:Name="FontBox" SelectionChanged="OnFontChanged">
+                                    <ComboBox.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <VirtualizingStackPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ComboBox.ItemsPanel>
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding}" FontFamily="{Binding}" FontSize="14"/>
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="{l:T scene.text.size}" Style="{StaticResource Prop}"/>
+                                        <TextBox x:Name="FontSizeBox" Style="{StaticResource Num}" Width="76" HorizontalAlignment="Left"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Margin="16,0,0,0">
+                                        <TextBlock Text="{l:T scene.text.align}" Style="{StaticResource Prop}"/>
+                                        <Border Style="{StaticResource SegmentHost}" HorizontalAlignment="Left">
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton x:Name="AlignLeft" Style="{StaticResource Segment}" GroupName="TextAlign" Padding="10,5" Checked="OnAlignChecked">
+                                                    <TextBlock Text="&#xE8E4;" FontFamily="{StaticResource IconFont}"/>
+                                                </RadioButton>
+                                                <RadioButton x:Name="AlignCenter" Style="{StaticResource Segment}" GroupName="TextAlign" Padding="10,5" Checked="OnAlignChecked">
+                                                    <TextBlock Text="&#xE8E3;" FontFamily="{StaticResource IconFont}"/>
+                                                </RadioButton>
+                                                <RadioButton x:Name="AlignRight" Style="{StaticResource Segment}" GroupName="TextAlign" Padding="10,5" Checked="OnAlignChecked">
+                                                    <TextBlock Text="&#xE8E2;" FontFamily="{StaticResource IconFont}"/>
+                                                </RadioButton>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </Grid>
+
+                                <TextBlock Text="{l:T scene.text.outline}" Style="{StaticResource Prop}"/>
+                                <DockPanel>
+                                    <c:ColorButton x:Name="OutlineColorButton" DockPanel.Dock="Left" Width="44" Height="30" Margin="0,0,10,0"/>
+                                    <TextBox x:Name="OutlineBox" DockPanel.Dock="Right" Style="{StaticResource Num}" Width="56" Margin="10,0,0,0"/>
+                                    <Slider x:Name="OutlineSlider" Minimum="0" Maximum="24" VerticalAlignment="Center" ValueChanged="OnOutlineSlider"
+                                            Thumb.DragCompleted="OnSliderCommit" PreviewMouseLeftButtonUp="OnSliderMouseUp" IsMoveToPointEnabled="True"/>
+                                </DockPanel>
+
+                                <Grid Margin="0,14,0,0">
+                                    <CheckBox x:Name="ShadowSwitch" Style="{StaticResource SwitchStyle}" Content="{l:T scene.text.shadow}" Checked="OnShadowChanged" Unchecked="OnShadowChanged"/>
+                                </Grid>
+                                <DockPanel Margin="0,10,0,0">
+                                    <c:ColorButton x:Name="BackgroundColorButton" DockPanel.Dock="Right" Width="44" Height="30"/>
+                                    <CheckBox x:Name="BackgroundSwitch" Style="{StaticResource SwitchStyle}" Content="{l:T scene.text.background}" VerticalAlignment="Center"
+                                              Checked="OnBackgroundChanged" Unchecked="OnBackgroundChanged"/>
+                                </DockPanel>
+                            </StackPanel>
+
+                            <StackPanel x:Name="ImagePanel">
+                                <Border BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,1,0,0" Margin="0,10,0,0"/>
+                                <TextBlock Text="{l:T scene.image.section}" Style="{StaticResource PanelTitle}" Margin="0,12,0,8"/>
+                                <TextBlock x:Name="ImageMissing" Text="{l:T scene.image.missing}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                <WrapPanel>
+                                    <Button Content="{l:T scene.image.change}" Padding="10,5" Margin="0,0,6,6" Click="OnChangeImageClick"/>
+                                    <Button Content="{l:T scene.image.original}" Padding="10,5" Margin="0,0,6,6" Click="OnOriginalSizeClick"/>
+                                </WrapPanel>
+                            </StackPanel>
+
+                            <StackPanel x:Name="BrowserPanel">
+                                <Border BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,1,0,0" Margin="0,10,0,0"/>
+                                <TextBlock Text="{l:T scene.browser.section}" Style="{StaticResource PanelTitle}" Margin="0,12,0,0"/>
+                                <TextBlock x:Name="BrowserUnavailable" Text="{l:T scene.browser.unavailable}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                <TextBlock Text="{l:T scene.browser.url}" Style="{StaticResource Prop}"/>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="32" Height="32" Content="&#xE72C;"
+                                            ToolTip="{l:T scene.browser.reload}" Click="OnReloadClick" Margin="6,0,0,0"/>
+                                    <TextBox x:Name="UrlBox" Style="{StaticResource InputBox}" Padding="8,5" LostFocus="OnUrlCommit" KeyDown="OnUrlKeyDown"/>
+                                </DockPanel>
+                                <TextBlock Text="{l:T scene.browser.discord}" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="0,8,0,4"/>
+                                <Button Style="{StaticResource LinkButton}" Content="{l:T scene.browser.discord.open}" HorizontalAlignment="Left" Click="OnStreamKitClick"/>
+
+                                <TextBlock Text="{l:T scene.browser.page}" Style="{StaticResource Prop}"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBox x:Name="PageWBox" Style="{StaticResource Num}" Width="76"/>
+                                    <TextBlock Text="×" Style="{StaticResource Unit}" Margin="8,0,8,0"/>
+                                    <TextBox x:Name="PageHBox" Style="{StaticResource Num}" Width="76"/>
+                                    <TextBlock Text="px" Style="{StaticResource Unit}"/>
+                                </StackPanel>
+
+                                <TextBlock Text="{l:T scene.browser.css}" Style="{StaticResource Prop}"/>
+                                <TextBox x:Name="CssBox" Style="{StaticResource InputBox}" Padding="8,6" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="60" MaxHeight="140"
+                                         VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" FontFamily="Consolas" FontSize="12" LostFocus="OnCssCommit"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

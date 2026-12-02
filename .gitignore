@@ -1,0 +1,15 @@
+bin/
+obj/
+.vs/
+.vscode/
+*.user
+*.suo
+TestResults/
+artifacts/
+publish/
+lib/
+scripts/
+tools/
+/win-capture/
+/obs-browser/
+.claude/

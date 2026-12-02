@@ -1,0 +1,38 @@
+<Window x:Class="Rawr.SplashWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:Rawr.Localization"
+        Title="Rawr"
+        Width="480" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="{StaticResource UiFont}" FontSize="13" UseLayoutRounding="True">
+    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1"
+            CornerRadius="18" Padding="30,28,30,24" Margin="12">
+        <StackPanel>
+            <Image Source="{DynamicResource AppLogo}" Width="56" Height="56" HorizontalAlignment="Left"
+                   RenderOptions.BitmapScalingMode="HighQuality"/>
+
+            <StackPanel x:Name="GreetingPanel" Margin="0,20,0,0">
+                <TextBlock x:Name="GreetingText" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}"/>
+                <TextBlock Text="{l:T splash.sub}" FontSize="14" Foreground="{DynamicResource TextMutedBrush}" Margin="0,4,0,0"/>
+            </StackPanel>
+
+            <StackPanel x:Name="AskPanel" Margin="0,20,0,0" Visibility="Collapsed">
+                <TextBlock Text="{l:T splash.ask.title}" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                <TextBlock Text="{l:T splash.ask.sub}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,4,0,14"/>
+                <TextBox x:Name="NameBox" Style="{StaticResource InputBox}" MaxLength="32" KeyDown="OnNameKeyDown"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+                    <Button Content="{l:T splash.ask.skip}" Click="OnSkipClick"/>
+                    <Button Style="{StaticResource AccentButton}" Content="{l:T splash.ask.ok}" Margin="10,0,0,0" Padding="20,8" Click="OnContinueClick"/>
+                </StackPanel>
+            </StackPanel>
+
+            <Border Height="4" CornerRadius="2" Background="{DynamicResource SurfaceHoverBrush}" Margin="0,24,0,0" ClipToBounds="True">
+                <Border x:Name="ProgressFill" CornerRadius="2" Background="{DynamicResource AccentBrush}" HorizontalAlignment="Left" Width="0"/>
+            </Border>
+            <TextBlock Text="{l:T splash.loading}" Foreground="{DynamicResource TextBrush}" Margin="0,12,0,0"/>
+            <TextBlock x:Name="StepText" Foreground="{DynamicResource TextMutedBrush}" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+    </Border>
+</Window>

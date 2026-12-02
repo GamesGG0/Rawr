@@ -1,0 +1,140 @@
+<UserControl x:Class="Rawr.Views.HomeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:Rawr.Views"
+             xmlns:l="clr-namespace:Rawr.Localization">
+    <UserControl.Resources>
+        <Style x:Key="QuickAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Padding" Value="14,12"/>
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+        </Style>
+        <Style x:Key="StatNumber" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="24"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+        </Style>
+        <Style x:Key="StatLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="310"/>
+        </Grid.ColumnDefinitions>
+
+        <Grid Margin="0,0,18,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <UniformGrid Columns="3" Margin="0,0,-10,0">
+                <Button x:Name="SaveNowButton" Style="{StaticResource QuickAction}" Margin="0,0,10,0" Click="OnSaveNowClick"
+                        BorderBrush="{DynamicResource AccentBrush}">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE74E;" FontFamily="{StaticResource IconFont}" FontSize="20" Foreground="{DynamicResource AccentTextBrush}" VerticalAlignment="Center"/>
+                        <StackPanel Margin="12,0,0,0">
+                            <TextBlock Text="{l:T home.quick.save}" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="SaveNowSub" Foreground="{DynamicResource TextMutedBrush}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource QuickAction}" Margin="0,0,10,0" Click="OnOpenClipClick">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE8C6;" FontFamily="{StaticResource IconFont}" FontSize="20" VerticalAlignment="Center"/>
+                        <StackPanel Margin="12,0,0,0">
+                            <TextBlock Text="{l:T home.quick.open}" FontWeight="SemiBold"/>
+                            <TextBlock Text="{l:T home.quick.open.sub}" Foreground="{DynamicResource TextMutedBrush}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource QuickAction}" Margin="0,0,10,0" Click="OnFolderClick">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE838;" FontFamily="{StaticResource IconFont}" FontSize="20" VerticalAlignment="Center"/>
+                        <StackPanel Margin="12,0,0,0">
+                            <TextBlock Text="{l:T home.quick.folder}" FontWeight="SemiBold"/>
+                            <TextBlock Text="{l:T home.quick.folder.sub}" Foreground="{DynamicResource TextMutedBrush}" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Button>
+            </UniformGrid>
+
+            <Grid Grid.Row="1" Margin="0,22,0,12">
+                <TextBlock Text="{l:T home.recent}" FontSize="16" FontWeight="SemiBold"/>
+                <Button Style="{StaticResource LinkButton}" Content="{l:T home.seeAll}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Click="OnSeeAllClick"/>
+            </Grid>
+
+            <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,-12,0">
+                <ItemsControl x:Name="RecentList" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <views:ClipCard/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+            <TextBlock x:Name="RecentEmpty" Grid.Row="2" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap"
+                       Margin="0,8,0,0" Visibility="Collapsed"/>
+        </Grid>
+
+        <Border Grid.Column="1" Style="{StaticResource Card}" VerticalAlignment="Top" Margin="0">
+            <StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+                    <TextBlock Text="&#xE9D2;" FontFamily="{StaticResource IconFont}" FontSize="16" Foreground="{DynamicResource AccentTextBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Text="{l:T home.summary}" FontSize="15" FontWeight="SemiBold" Margin="10,0,0,0"/>
+                </StackPanel>
+
+                <UniformGrid Columns="3">
+                    <StackPanel>
+                        <TextBlock x:Name="ClipCount" Style="{StaticResource StatNumber}"/>
+                        <TextBlock Text="{l:T home.stat.clips}" Style="{StaticResource StatLabel}"/>
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock x:Name="SpaceUsed" Style="{StaticResource StatNumber}"/>
+                        <TextBlock x:Name="SpaceUnit" Style="{StaticResource StatLabel}"/>
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock x:Name="FavoriteCount" Style="{StaticResource StatNumber}"/>
+                        <TextBlock Text="{l:T home.stat.favorites}" Style="{StaticResource StatLabel}"/>
+                    </StackPanel>
+                </UniformGrid>
+
+                <Border BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,1,0,0" Margin="0,16,0,0" Padding="0,14,0,0">
+                    <StackPanel>
+                        <Grid>
+                            <StackPanel Orientation="Horizontal">
+                                <Path Width="18" Height="22" Stretch="Uniform" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Center"
+                                      Data="M8,0 C9,4 13,6 13,10.5 C13,14 10.8,16 8,16 C5.2,16 3,14 3,10.8 C3,8.5 4.5,7 5.5,6 C5.6,8 6.4,9 7.4,9.2 C7,6.5 7.2,3 8,0 Z"/>
+                                <TextBlock x:Name="StreakCount" Style="{StaticResource StatNumber}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="StreakLabel" Style="{StaticResource StatLabel}" Margin="8,0,0,3" VerticalAlignment="Bottom"/>
+                            </StackPanel>
+                            <TextBlock x:Name="StreakBest" Style="{StaticResource StatLabel}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+                        <UniformGrid x:Name="WeekGrid" Columns="7" Margin="0,12,0,0"/>
+                        <TextBlock x:Name="SiestaText" Style="{StaticResource StatLabel}" Margin="0,10,0,0" ToolTip="{l:T home.siestas.tip}"/>
+                    </StackPanel>
+                </Border>
+
+                <Border BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,1,0,0" Margin="0,16,0,0" Padding="0,14,0,0">
+                    <StackPanel>
+                        <TextBlock Text="{l:T home.storage}" FontWeight="SemiBold"/>
+                        <ProgressBar x:Name="StorageBar" Minimum="0" Maximum="1" Height="6" Margin="0,10,0,8"/>
+                        <TextBlock x:Name="StorageText" Style="{StaticResource StatLabel}"/>
+                        <TextBlock x:Name="DiskText" Style="{StaticResource StatLabel}" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

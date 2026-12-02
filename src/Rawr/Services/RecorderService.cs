@@ -1,0 +1,576 @@
+using System.IO;
+using System.Windows.Threading;
+using Rawr.Core.Clips;
+using Rawr.Core.Diagnostics;
+using Rawr.Core.Export;
+using Rawr.Core.Localization;
+using Rawr.Core.Settings;
+using Rawr.Core.Tools;
+using Rawr.Recorder;
+
+namespace Rawr.Services;
+
+public enum RecorderState
+{
+    Off,
+    Starting,
+    Recording,
+    Error,
+}
+
+public sealed class RecorderService : IDisposable
+{
+    private readonly ReplayRecorder _recorder = new();
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly Dispatcher _ui;
+    private RecorderSettings _settings = new();
+    private bool _saving;
+    private bool _disposed;
+    private readonly DispatcherTimer _watchdog;
+    private long _lastFrames = -1;
+    private int _stalledChecks;
+
+    public RecorderService(Dispatcher ui)
+    {
+        _ui = ui;
+        _watchdog = new DispatcherTimer(TimeSpan.FromSeconds(5), DispatcherPriority.Background, async (_, _) => await CheckStalledAsync(), ui);
+        _recorder.ModuleLoading += module => _ui.BeginInvoke(() => Progress?.Invoke(Loc.F("loading.module", module)));
+        _recorder.GameHooked += exe => _ui.BeginInvoke(() =>
+        {
+            GameActive = true;
+            GameHooked?.Invoke(exe);
+        });
+        _recorder.TimelapseInterrupted += OnTimelapseInterrupted;
+        _recorder.GameUnhooked += () => _ui.BeginInvoke(() =>
+        {
+            GameActive = false;
+            GameUnhooked?.Invoke();
+        });
+    }
+
+    public event Action? StateChanged;
+
+    public event Action? Recovered;
+
+    internal bool DebugFreezeFrames { get; set; }
+
+    private const int StalledChecks = 3;
+
+    private async Task CheckStalledAsync()
+    {
+        if (_disposed || State != RecorderState.Recording || _saving || !_gate.Wait(0)) return;
+        long frames;
+        try
+        {
+            frames = DebugFreezeFrames && _lastFrames >= 0 ? _lastFrames : _recorder.ReplayFrames;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+
+        if (frames < 0 || frames != _lastFrames)
+        {
+            _lastFrames = frames;
+            _stalledChecks = 0;
+            return;
+        }
+
+        if (++_stalledChecks < StalledChecks) return;
+        Log.Warn($"Replay buffer stalled: no new frames for {StalledChecks * 5} s (at {frames}); restarting the recorder");
+        await RestartAfterStallAsync();
+    }
+
+    private async Task RestartAfterStallAsync(bool notify = true)
+    {
+        _stalledChecks = 0;
+        _lastFrames = -1;
+        await ApplyAsync(_settings, forceRestart: true);
+        if (notify && State == RecorderState.Recording) Recovered?.Invoke();
+    }
+
+    public event Action<string>? Progress;
+
+    public event Action<string>? GameHooked;
+
+    public event Action? GameUnhooked;
+
+    public bool GameActive { get; private set; }
+
+    public uint RecordingHeight => _recorder.Options?.Height ?? 1080;
+
+    public async Task FocusGameAsync(DetectedGame game)
+    {
+        var focus = ++_focus;
+        await RunGatedAsync(() => _recorder.FocusGame(new GameTarget(game.ExeName, game.Title, game.WindowClass)));
+
+        await Task.Delay(HookTimeout);
+        var waited = HookTimeout;
+        while (focus == _focus && !GameActive && _recorder.GameHookInjected && waited < HookPatience)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            waited += TimeSpan.FromSeconds(2);
+        }
+
+        if (focus == _focus && !GameActive && State == RecorderState.Recording)
+        {
+            await RunGatedAsync(() => _recorder.UseWindowCapture());
+        }
+    }
+
+    public Task SetGameMonitorAsync(string? deviceName) => RunGatedAsync(() => _recorder.SetGameMonitor(deviceName));
+
+    public Task FocusScreenAsync()
+    {
+        _focus++;
+        return RunGatedAsync(() => _recorder.FocusScreen());
+    }
+
+    public async Task SetGameOutOfFocusAsync(bool outOfFocus)
+    {
+        var change = ++_focusChange;
+        if (!outOfFocus)
+        {
+            await RunGatedAsync(() => _recorder.ShowOutOfFocus(null));
+            return;
+        }
+
+        if (State != RecorderState.Recording || !GameActive) return;
+        var frame = _recorder.LastGameFrame;
+        var (width, height) = _recorder.CanvasSize;
+        string path;
+        try
+        {
+            path = await _ui.InvokeAsync(() => Utils.OutOfFocusImage.Render(frame, (int)width, (int)height));
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Could not draw the out-of-focus picture", ex);
+            return;
+        }
+
+        if (change != _focusChange) return;
+        await RunGatedAsync(() => _recorder.ShowOutOfFocus(path));
+    }
+
+    private int _focusChange;
+
+    private static readonly TimeSpan HookTimeout = TimeSpan.FromSeconds(6);
+
+    private static readonly TimeSpan HookPatience = TimeSpan.FromSeconds(30);
+
+    private int _focus;
+
+    public event Action<int>? SaveStarted;
+
+    public event Action<string>? ClipSaved;
+
+    public event Action<string>? SaveFailed;
+
+    public RecorderState State { get; private set; } = RecorderState.Off;
+
+    public string? Error { get; private set; }
+
+    public string EncoderDescription => _recorder.EncoderDescription;
+
+    public RecorderSettings Settings => _settings;
+
+    public bool IsSaving => _saving;
+
+    public async Task ApplyAsync(RecorderSettings settings, bool forceRestart = false)
+    {
+        var previous = _settings;
+        _settings = settings.Clone();
+        var running = State is RecorderState.Recording or RecorderState.Starting;
+        if (!forceRestart && running && !previous.RequiresRestart(settings)) return;
+
+        if (!settings.Enabled)
+        {
+            await RunGatedAsync(() => _recorder.Stop());
+            SetState(RecorderState.Off, null);
+            return;
+        }
+
+        SetState(RecorderState.Starting, null);
+        GameActive = false;
+        Progress?.Invoke(Loc.T("loading.recorder"));
+        var options = BuildOptions(settings);
+        if (OverlayProvider is { } overlays) options = options with { Overlays = overlays(options.BaseWidth, options.BaseHeight) };
+        try
+        {
+            await RunGatedAsync(() => _recorder.Start(options));
+            SetState(RecorderState.Recording, null);
+        }
+        catch (Exception ex) when (options.Encoder != RecorderEncoder.X264 && IsEncoderFailure(ex))
+        {
+            Log.Error($"Recorder failed to start with {options.Encoder}; retrying on the CPU", ex);
+            try
+            {
+                await RunGatedAsync(() => _recorder.Start(options with { Encoder = RecorderEncoder.X264 }));
+                SetState(RecorderState.Recording, null);
+            }
+            catch (Exception retry)
+            {
+                Fail(retry);
+            }
+        }
+        catch (Exception ex)
+        {
+            Fail(ex);
+        }
+    }
+
+    public Func<uint, uint, IReadOnlyList<OverlaySpec>>? OverlayProvider { get; set; }
+
+    public (uint Width, uint Height) CanvasSize
+    {
+        get
+        {
+            if (_recorder.Options is { } options) return (options.BaseWidth, options.BaseHeight);
+            var layout = Layout(_settings);
+            return ((uint)layout.Width, (uint)layout.Height);
+        }
+    }
+
+    public bool BrowserAvailable => _recorder.BrowserAvailable;
+
+    public Task SetOverlaysAsync(IReadOnlyList<OverlaySpec> overlays) => RunGatedAsync(() => _recorder.SetOverlays(overlays));
+
+    public Task SetPreviewAsync(PreviewFrameHandler? handler, uint width) => RunGatedAsync(() => _recorder.SetPreview(handler, width));
+
+    public Task RefreshBrowserAsync(string layerId) => RunGatedAsync(() => _recorder.RefreshBrowser(layerId));
+
+    public event Action<string>? NoCompatibleEncoder;
+
+    private static bool IsEncoderFailure(Exception ex) =>
+        ex is not DllNotFoundException and not RecorderException { Reason: RecorderFailure.RuntimeMissing or RecorderFailure.NoPath };
+
+    private void Fail(Exception ex)
+    {
+        Log.Error("Recorder failed to start", ex);
+        SetState(RecorderState.Error, ex.Message);
+        if (!IsEncoderFailure(ex)) return;
+
+        void Raise() => NoCompatibleEncoder?.Invoke(ex.Message);
+        if (_ui.CheckAccess()) Raise();
+        else _ui.Invoke(Raise);
+    }
+
+    public async Task SaveClipAsync()
+    {
+        if (State != RecorderState.Recording || _saving) return;
+        _saving = true;
+        SavingChanged?.Invoke();
+        try
+        {
+            var after = Math.Max(0, _settings.SecondsAfter);
+            SaveStarted?.Invoke(after);
+            if (after > 0) await Task.Delay(TimeSpan.FromSeconds(after));
+
+            var saving = await RunGatedAsync(() => Task.FromResult(_recorder.BeginSave()));
+            var path = await saving;
+
+            var limit = ClipStorage.GigabytesToBytes(_settings.StorageLimitGb);
+            if (limit > 0)
+            {
+                var deleted = await Task.Run(() => ClipStorage.Enforce(_settings.ResolvedClipsFolder, limit, keep: path));
+                if (deleted.Count > 0) Log.Info(Loc.F("storage.deleted", deleted.Count));
+            }
+
+            ClipSaved?.Invoke(path);
+        }
+        catch (TimeoutException ex)
+        {
+            Log.Error("Could not save the clip (the recorder is stuck)", ex);
+            SaveFailed?.Invoke(Loc.T("clip.failed.stuck"));
+            _saving = false;
+            await RestartAfterStallAsync(notify: false);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Could not save the clip", ex);
+            SaveFailed?.Invoke(ex.Message);
+        }
+        finally
+        {
+            _saving = false;
+            SavingChanged?.Invoke();
+        }
+    }
+
+    public event Action? SavingChanged;
+
+    private int _timelapseSpeed;
+
+    public bool IsTimelapseRunning { get; private set; }
+
+    public DateTime TimelapseStartedAt { get; private set; }
+
+    public event Action? TimelapseStarted;
+
+    public event Action<string, TimeSpan, TimeSpan>? TimelapseSaved;
+
+    public event Action<string>? TimelapseFailed;
+
+    public Task ToggleTimelapseAsync() => IsTimelapseRunning ? StopTimelapseAsync() : StartTimelapseAsync();
+
+    public async Task StartTimelapseAsync()
+    {
+        if (IsTimelapseRunning) return;
+        if (State != RecorderState.Recording)
+        {
+            TimelapseFailed?.Invoke(Loc.T("timelapse.needsRecorder"));
+            return;
+        }
+
+        var speed = Math.Max(1, _settings.TimelapseSpeed);
+        var fps = _recorder.Options?.Fps ?? 60;
+        var raw = TimelapseFile.NewRawPath(_settings.ResolvedClipsFolder, DateTime.Now);
+        try
+        {
+            await RunGatedAsync(() => _recorder.StartTimelapse(raw, TimelapseFile.Divisor(fps, speed)));
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Could not start the timelapse", ex);
+            TimelapseFailed?.Invoke(ex.Message);
+            return;
+        }
+
+        _timelapseSpeed = speed;
+        TimelapseStartedAt = DateTime.Now;
+        IsTimelapseRunning = true;
+        TimelapseStarted?.Invoke();
+        StateChanged?.Invoke();
+    }
+
+    public async Task StopTimelapseAsync()
+    {
+        if (!IsTimelapseRunning) return;
+        string? raw = null;
+        await RunGatedAsync(() => raw = _recorder.StopTimelapse());
+        IsTimelapseRunning = false;
+        StateChanged?.Invoke();
+        if (raw is not null) await FinishTimelapseAsync(raw, _timelapseSpeed, DateTime.Now - TimelapseStartedAt);
+    }
+
+    private void OnTimelapseInterrupted(string raw) => _ui.BeginInvoke(async () =>
+    {
+        if (!IsTimelapseRunning) return;
+        IsTimelapseRunning = false;
+        StateChanged?.Invoke();
+        await FinishTimelapseAsync(raw, _timelapseSpeed, DateTime.Now - TimelapseStartedAt);
+    });
+
+    private async Task FinishTimelapseAsync(string raw, int speed, TimeSpan realLength)
+    {
+        var final = TimelapseFile.FinalPathFor(raw);
+        try
+        {
+            var ffmpeg = ToolLocator.FindFfmpeg() ?? throw new FileNotFoundException(Loc.T("timelapse.noFfmpeg"));
+            await TimelapseFile.SpeedUpAsync(ffmpeg, raw, final, speed);
+            var result = realLength / speed;
+            if (ToolLocator.FindFfprobe() is { } ffprobe)
+            {
+                try
+                {
+                    result = TimeSpan.FromSeconds((await Core.Media.MediaProbe.ProbeAsync(ffprobe, final)).Duration);
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn($"Could not measure the timelapse: {ex.Message}");
+                }
+            }
+
+            Log.Info($"Timelapse saved: {final} ({realLength:hh\\:mm\\:ss} -> {result.TotalSeconds:0.0}s at {speed}x)");
+            TimelapseSaved?.Invoke(final, realLength, result);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Could not finish the timelapse", ex);
+            TimelapseFailed?.Invoke(ex.Message);
+        }
+    }
+
+    public void FinishTimelapseOnExit()
+    {
+        if (!IsTimelapseRunning) return;
+        IsTimelapseRunning = false;
+        try
+        {
+            if (!_gate.Wait(TimeSpan.FromSeconds(15))) return;
+            string? raw;
+            try
+            {
+                raw = _recorder.StopTimelapse();
+            }
+            finally
+            {
+                _gate.Release();
+            }
+
+            var ffmpeg = ToolLocator.FindFfmpeg();
+            if (raw is null || ffmpeg is null) return;
+            var speed = _timelapseSpeed;
+            Task.Run(() => TimelapseFile.SpeedUpAsync(ffmpeg, raw, TimelapseFile.FinalPathFor(raw), speed)).Wait(TimeSpan.FromSeconds(30));
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Could not finish the timelapse on exit", ex);
+        }
+    }
+
+    public IReadOnlyList<AudioDevice> ListDesktopDevices() => SafeList(_recorder.ListDesktopDevices);
+
+    public IReadOnlyList<AudioDevice> ListMicrophones() => SafeList(_recorder.ListMicrophones);
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _watchdog.Stop();
+        _gate.Wait(TimeSpan.FromSeconds(15));
+        _recorder.Dispose();
+    }
+
+    public static RecorderOptions BuildOptions(RecorderSettings settings)
+    {
+        var layout = Layout(settings);
+        var baseWidth = (uint)layout.Width;
+        var baseHeight = (uint)layout.Height;
+        var (width, height) = ((uint)layout.OutputWidth, (uint)layout.OutputHeight);
+
+        return new RecorderOptions
+        {
+            RuntimeDirectory = AppContext.BaseDirectory,
+            OutputDirectory = settings.ResolvedClipsFolder,
+            Screens = settings.Screens.Count == 0 || settings.UsesWindow ? [] : layout.Screens,
+            Window = settings.UsesWindow
+                ? new GameTarget(Path.GetFileName(settings.WindowExecutable!), settings.WindowTitle ?? string.Empty, settings.WindowClass ?? string.Empty)
+                : null,
+            BaseWidth = baseWidth,
+            BaseHeight = baseHeight,
+            Width = width,
+            Height = height,
+            Fps = (uint)Math.Clamp(settings.Fps, 10, 240),
+            BufferSeconds = Math.Clamp(settings.SecondsBefore, 5, 600) + Math.Clamp(settings.SecondsAfter, 0, 120),
+            Encoder = settings.Encoder == RecordingEncoder.Cpu ? RecorderEncoder.X264 : PickGpuEncoder(),
+            Quality = settings.QualityLevel,
+            AutoGameFocus = settings.AutoGameFocus,
+            GameAudioOnly = settings.UsesGameAudio,
+            CaptureDiscord = settings.CaptureDiscord,
+            DiscordVolume = settings.DiscordVolume,
+            CaptureDesktopAudio = settings.CaptureDesktopAudio,
+            DesktopAudioDevice = string.IsNullOrWhiteSpace(settings.DesktopAudioDevice) ? "default" : settings.DesktopAudioDevice,
+            DesktopVolume = settings.DesktopVolume,
+            CaptureMicrophone = settings.CaptureMicrophone,
+            MicrophoneDevice = string.IsNullOrWhiteSpace(settings.MicrophoneDevice) ? "default" : settings.MicrophoneDevice,
+            MicrophoneVolume = settings.MicrophoneVolume,
+            TrackTitles =
+            [
+                Loc.T("track.mix"),
+                Loc.T(settings.UsesGameAudio ? "track.game" : "track.desktop"),
+                Loc.T("track.mic"),
+                TrackNames.Discord,
+            ],
+        };
+    }
+
+    public static IReadOnlyList<System.Windows.Forms.Screen> ChosenScreens(RecorderSettings settings)
+    {
+        var all = System.Windows.Forms.Screen.AllScreens;
+        var chosen = settings.Screens
+            .Select(name => all.FirstOrDefault(s => string.Equals(s.DeviceName, name, StringComparison.OrdinalIgnoreCase)))
+            .OfType<System.Windows.Forms.Screen>()
+            .Take(2)
+            .ToList();
+        if (chosen.Count == 0) chosen.Add(System.Windows.Forms.Screen.PrimaryScreen ?? all[0]);
+        return chosen;
+    }
+
+    public static CanvasLayout Layout(RecorderSettings settings) =>
+        ScreenLayout.Compute(
+            (settings.UsesWindow ? [System.Windows.Forms.Screen.PrimaryScreen ?? System.Windows.Forms.Screen.AllScreens[0]] : ChosenScreens(settings))
+                .Select(s => new ScreenSource(s.DeviceName, s.Bounds.Width, s.Bounds.Height)).ToList(),
+            settings.Arrangement,
+            settings.TargetHeight);
+
+    internal static (uint Width, uint Height) ScaleTo(uint baseWidth, uint baseHeight, RecordingResolution resolution)
+    {
+        uint target = resolution switch
+        {
+            RecordingResolution.P1440 => 1440,
+            RecordingResolution.P1080 => 1080,
+            RecordingResolution.P720 => 720,
+            _ => baseHeight,
+        };
+        if (target >= baseHeight) return (baseWidth, baseHeight);
+        var width = (uint)Math.Round(baseWidth * (double)target / baseHeight) & ~1u;
+        return (width, target);
+    }
+
+    private static RecorderEncoder PickGpuEncoder()
+    {
+        var vendors = EncoderDetector.InstalledGpuVendors();
+        if (vendors.Contains(EncoderVendor.Nvidia)) return RecorderEncoder.NvencH264;
+        if (vendors.Contains(EncoderVendor.Amd)) return RecorderEncoder.AmdH264;
+        if (vendors.Contains(EncoderVendor.Intel)) return RecorderEncoder.QsvH264;
+        return RecorderEncoder.X264;
+    }
+
+    private IReadOnlyList<AudioDevice> SafeList(Func<IReadOnlyList<AudioDevice>> list)
+    {
+        try
+        {
+            return list();
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Could not list audio devices: {ex.Message}");
+            return [];
+        }
+    }
+
+    private async Task RunGatedAsync(Action action)
+    {
+        await _gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            await Task.Run(action).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task<T> RunGatedAsync<T>(Func<Task<T>> action)
+    {
+        await _gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            return await Task.Run(action).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private void SetState(RecorderState state, string? error)
+    {
+        void Apply()
+        {
+            State = state;
+            Error = error;
+            _stalledChecks = 0;
+            _lastFrames = -1;
+            if (state == RecorderState.Recording) _watchdog.Start();
+            else _watchdog.Stop();
+            StateChanged?.Invoke();
+        }
+
+        if (_ui.CheckAccess()) Apply();
+        else _ui.Invoke(Apply);
+    }
+}

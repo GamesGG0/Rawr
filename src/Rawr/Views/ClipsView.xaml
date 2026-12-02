@@ -1,0 +1,122 @@
+<UserControl x:Class="Rawr.Views.ClipsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:Rawr.ViewModels"
+             xmlns:views="clr-namespace:Rawr.Views"
+             xmlns:conv="clr-namespace:Rawr.Converters"
+             xmlns:l="clr-namespace:Rawr.Localization">
+    <UserControl.Resources>
+        <conv:BoolToVisibilityConverter x:Key="BoolToVis"/>
+        <conv:NotEmptyToVisibilityConverter x:Key="NotEmptyToVis"/>
+        <conv:NotEmptyToVisibilityConverter x:Key="EmptyToVis" Invert="True"/>
+        <conv:EnumToBoolConverter x:Key="EnumBool"/>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <Grid Margin="0,0,0,14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="300"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid>
+                <TextBox Style="{StaticResource InputBox}" Padding="34,8,10,8" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"/>
+                <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" Foreground="{DynamicResource TextMutedBrush}"
+                           VerticalAlignment="Center" Margin="12,0,0,0" IsHitTestVisible="False"/>
+                <TextBlock Text="{l:T gallery.search}" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"
+                           Margin="35,0,0,0" IsHitTestVisible="False" Visibility="{Binding Search, Converter={StaticResource EmptyToVis}}"/>
+            </Grid>
+            <Border Grid.Column="1" Style="{StaticResource SegmentHost}" Margin="12,0,0,0">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton Style="{StaticResource Segment}" Content="{l:T gallery.sort.newest}"
+                                 IsChecked="{Binding Sort, Converter={StaticResource EnumBool}, ConverterParameter=Newest}"/>
+                    <RadioButton Style="{StaticResource Segment}" Content="{l:T gallery.sort.oldest}"
+                                 IsChecked="{Binding Sort, Converter={StaticResource EnumBool}, ConverterParameter=Oldest}"/>
+                    <RadioButton Style="{StaticResource Segment}" Content="{l:T gallery.sort.largest}"
+                                 IsChecked="{Binding Sort, Converter={StaticResource EnumBool}, ConverterParameter=Largest}"/>
+                </StackPanel>
+            </Border>
+            <TextBlock Grid.Column="2" Text="{Binding Summary}" Foreground="{DynamicResource TextMutedBrush}"
+                       HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="12,0,0,0"/>
+        </Grid>
+
+        <ItemsControl x:Name="ClipList" Grid.Row="1" ItemsSource="{Binding Rows}" Margin="0,0,-8,0" Focusable="False"
+                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                      VirtualizingPanel.ScrollUnit="Pixel" VirtualizingPanel.CacheLengthUnit="Item" VirtualizingPanel.CacheLength="2"
+                      ScrollViewer.CanContentScroll="True" SizeChanged="OnClipListSizeChanged">
+            <ItemsControl.Template>
+                <ControlTemplate TargetType="ItemsControl">
+                    <ScrollViewer x:Name="Scroller" CanContentScroll="True" Focusable="False"
+                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsPresenter/>
+                    </ScrollViewer>
+                </ControlTemplate>
+            </ItemsControl.Template>
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <VirtualizingStackPanel/>
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type vm:ClipRow}">
+                    <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <views:ClipCard/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="460"
+                    Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
+            <Border Width="76" Height="76" CornerRadius="38" Background="{DynamicResource SurfaceAltBrush}" HorizontalAlignment="Center">
+                <TextBlock x:Name="EmptyIcon" Text="&#xE714;" FontFamily="{StaticResource IconFont}" FontSize="30" Foreground="{DynamicResource AccentTextBrush}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <TextBlock Text="{Binding EmptyTitle}" FontSize="19" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,18,0,0"/>
+            <TextBlock Text="{Binding EmptyBody}" Foreground="{DynamicResource TextMutedBrush}" TextAlignment="Center"
+                       TextWrapping="Wrap" Margin="0,6,0,0"/>
+        </StackPanel>
+
+        <TextBlock Grid.Row="1" Text="{l:T gallery.noResults}" Foreground="{DynamicResource TextMutedBrush}"
+                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Visibility="{Binding NoResults, Converter={StaticResource BoolToVis}}"/>
+
+        <Border Grid.Row="2" Margin="0,10,0,0" Padding="12,8" CornerRadius="8" Background="{DynamicResource SurfaceAltBrush}"
+                HorizontalAlignment="Left" Visibility="{Binding Toast, Converter={StaticResource NotEmptyToVis}}">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock FontFamily="{StaticResource IconFont}" VerticalAlignment="Center">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Text" Value="&#xE73E;"/>
+                            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding ToastIsError}" Value="True">
+                                    <Setter Property="Text" Value="&#xE783;"/>
+                                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <TextBlock Text="{Binding Toast}" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="800"/>
+                <Button Style="{StaticResource IconButton}" Width="24" Height="24" FontSize="10" Margin="10,0,0,0"
+                        Content="&#xE711;" Click="OnToastCloseClick" ToolTip="{l:T common.close}"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

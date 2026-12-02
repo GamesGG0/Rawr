@@ -1,0 +1,162 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version (e.g. 0.9.0)
+        required: true
+      notes:
+        description: Release notes
+        required: false
+      draft:
+        description: Create as draft
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+env:
+  OBS_VERSION: 33.0.3
+  MPV_BUILD: '20261111'
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Resolve version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $version = if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') { $env:INPUT_VERSION } else { $env:GITHUB_REF_NAME -replace '^v', '' }
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Invalid version '$version'" }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/cache@v4
+        id: deps
+        with:
+          path: lib
+          key: deps-obs${{ env.OBS_VERSION }}-mpv${{ env.MPV_BUILD }}-1
+
+      - name: Download dependencies
+        if: steps.deps.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tmp = Join-Path $env:RUNNER_TEMP 'deps'
+          $lib = Join-Path $pwd 'lib'
+          $dest = Join-Path $lib 'obs-runtime'
+          New-Item -ItemType Directory -Force $tmp, $dest | Out-Null
+
+          gh release download $env:MPV_BUILD -R shinchiro/mpv-winbuild-cmake -p "mpv-dev-x86_64-$env:MPV_BUILD-git-*.7z" -D $tmp
+          $archive = Get-ChildItem $tmp -Filter 'mpv-dev-*.7z' | Select-Object -First 1
+          7z e $archive.FullName "-o$lib" libmpv-2.dll -y | Out-Null
+          if (-not (Test-Path (Join-Path $lib 'libmpv-2.dll'))) { throw 'libmpv-2.dll not found' }
+
+          gh release download $env:OBS_VERSION -R obsproject/obs-studio -p "OBS-Studio-$env:OBS_VERSION-Windows-x64.zip" -D $tmp
+          $obsDir = Join-Path $tmp 'obs'
+          Expand-Archive (Join-Path $tmp "OBS-Studio-$env:OBS_VERSION-Windows-x64.zip") $obsDir
+          $bin = (Get-ChildItem $obsDir -Recurse -Filter obs.dll | Where-Object { $_.Directory.Name -eq '64bit' } | Select-Object -First 1).DirectoryName
+          if (-not $bin) { throw 'obs.dll not found in the OBS package' }
+          $obs = Split-Path (Split-Path $bin)
+
+          $skip = '^(Qt6(?!Core|Gui|Widgets).*|obs64\.exe|obs-scripting\.dll|datachannel\.dll)$'
+          Get-ChildItem $bin -File |
+              Where-Object { $_.Extension -in '.dll', '.exe' -and $_.Name -notmatch $skip } |
+              Copy-Item -Destination $dest
+          Copy-Item (Join-Path $obs 'data\libobs') (Join-Path $dest 'data\libobs') -Recurse
+
+          $modules = 'win-capture', 'win-wasapi', 'obs-ffmpeg', 'obs-x264', 'obs-outputs', 'obs-filters', 'image-source', 'obs-browser'
+          $keepLocales = '^(en-US|es|es-419)\.pak$'
+          foreach ($module in $modules) {
+              $src = Join-Path $obs "core\$module"
+              if (-not (Test-Path $src)) { throw "Module $module not found" }
+              $target = Join-Path $dest "core\$module"
+              Get-ChildItem $src -Recurse -File |
+                  Where-Object { $_.Extension -ne '.pdb' -and ($_.Directory.Name -ne 'locales' -or $module -ne 'obs-browser' -or $_.Name -match $keepLocales) } |
+                  ForEach-Object {
+                      $out = Join-Path $target $_.FullName.Substring($src.Length + 1)
+                      New-Item -ItemType Directory -Force (Split-Path $out) | Out-Null
+                      Copy-Item $_.FullName $out
+                  }
+          }
+
+      - name: Test
+        run: dotnet test Rawr.slnx -c Release --nologo
+
+      - name: Publish
+        run: dotnet publish src/Rawr -c Release -o artifacts/publish --nologo -p:Version=${{ steps.version.outputs.version }}
+
+      - name: Package
+        id: package
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '${{ steps.version.outputs.version }}'
+          $root = $pwd.Path
+          $lib = Join-Path $root 'lib'
+          $artifacts = Join-Path $root 'artifacts'
+          $publish = Join-Path $artifacts 'publish'
+
+          $entries = Get-ChildItem $lib -Recurse -File | Sort-Object FullName |
+              ForEach-Object { '{0}|{1}' -f $_.FullName.Substring($lib.Length + 1), $_.Length }
+          $hash = [System.Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes(($entries -join "`n")))
+          $runtime = 'rt-' + ([Convert]::ToHexString($hash)).Substring(0, 12).ToLowerInvariant()
+          Set-Content (Join-Path $publish 'runtime.id') $runtime -NoNewline -Encoding ascii
+
+          $engineFiles = @{}
+          $obsRuntime = Join-Path $lib 'obs-runtime'
+          Get-ChildItem $obsRuntime -Recurse -File | ForEach-Object { $engineFiles[$_.FullName.Substring($obsRuntime.Length + 1).ToLowerInvariant()] = $true }
+          Get-ChildItem $lib -File | ForEach-Object { $engineFiles[$_.Name.ToLowerInvariant()] = $true }
+
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $full = Join-Path $artifacts "Rawr-$version-full.zip"
+          [IO.Compression.ZipFile]::CreateFromDirectory($publish, $full, [IO.Compression.CompressionLevel]::Optimal, $false)
+
+          $appDir = Join-Path $artifacts 'app'
+          Get-ChildItem $publish -Recurse -File | ForEach-Object {
+              $relative = $_.FullName.Substring($publish.Length + 1)
+              if ($engineFiles.ContainsKey($relative.ToLowerInvariant())) { return }
+              $target = Join-Path $appDir $relative
+              New-Item -ItemType Directory -Force (Split-Path $target) | Out-Null
+              Copy-Item $_.FullName $target
+          }
+          $app = Join-Path $artifacts "Rawr-$version-app.zip"
+          [IO.Compression.ZipFile]::CreateFromDirectory($appDir, $app, [IO.Compression.CompressionLevel]::Optimal, $false)
+
+          @{ version = $version; runtime = $runtime } | ConvertTo-Json | Set-Content (Join-Path $artifacts 'rawr-release.json') -Encoding utf8
+          Write-Host ("runtime {0}, full {1:N0} MB, app {2:N1} MB" -f $runtime, ((Get-Item $full).Length / 1MB), ((Get-Item $app).Length / 1MB))
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NOTES: ${{ inputs.notes }}
+          DRAFT: ${{ inputs.draft }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '${{ steps.version.outputs.version }}'
+          $tag = "v$version"
+          $files = "artifacts/Rawr-$version-full.zip", "artifacts/Rawr-$version-app.zip", 'artifacts/rawr-release.json'
+          $releaseArgs = @('release', 'create', $tag) + $files + @('--title', "Rawr $version")
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+              $releaseArgs += @('--target', $env:GITHUB_SHA)
+              if ($env:NOTES) { $releaseArgs += @('--notes', $env:NOTES) } else { $releaseArgs += '--generate-notes' }
+              if ($env:DRAFT -eq 'true') { $releaseArgs += '--draft' }
+          }
+          elseif ((git cat-file -t $tag) -eq 'tag') { $releaseArgs += '--notes-from-tag' }
+          else { $releaseArgs += '--generate-notes' }
+          gh @releaseArgs
+          if ($LASTEXITCODE -ne 0) { throw 'gh release create failed' }
