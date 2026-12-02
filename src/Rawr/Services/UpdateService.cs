@@ -8,7 +8,7 @@ using Rawr.Core.Diagnostics;
 
 namespace Rawr.Services;
 
-public sealed record UpdateInfo(Version Version, string Tag, string PageUrl, string? AppZipUrl, string? FullZipUrl, string? Runtime, string Notes);
+public sealed record UpdateInfo(Version Version, string Tag, string PageUrl, string? AppZipUrl, string? SetupUrl, string? Runtime, string Notes);
 
 public sealed class UpdateService
 {
@@ -59,13 +59,13 @@ public sealed class UpdateService
             var tag = root.GetProperty("tag_name").GetString() ?? string.Empty;
             if (!TryParseVersion(tag, out var version) || version <= CurrentVersion) return Available = null;
 
-            string? appZip = null, fullZip = null, manifest = null;
+            string? appZip = null, setup = null, manifest = null;
             foreach (var asset in root.GetProperty("assets").EnumerateArray())
             {
                 var name = asset.GetProperty("name").GetString() ?? string.Empty;
                 var url = asset.GetProperty("browser_download_url").GetString();
-                if (name.EndsWith("-app.zip", StringComparison.OrdinalIgnoreCase)) appZip = url;
-                else if (name.EndsWith("-full.zip", StringComparison.OrdinalIgnoreCase)) fullZip = url;
+                if (name.EndsWith("-update.zip", StringComparison.OrdinalIgnoreCase)) appZip = url;
+                else if (name.StartsWith("Rawr-Setup", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) setup = url;
                 else if (name.Equals("rawr-release.json", StringComparison.OrdinalIgnoreCase)) manifest = url;
             }
 
@@ -77,7 +77,7 @@ public sealed class UpdateService
             }
 
             var info = new UpdateInfo(version, tag, root.GetProperty("html_url").GetString() ?? $"https://github.com/{Repository}/releases",
-                appZip, fullZip, runtime, root.TryGetProperty("body", out var body) ? body.GetString() ?? string.Empty : string.Empty);
+                appZip, setup, runtime, root.TryGetProperty("body", out var body) ? body.GetString() ?? string.Empty : string.Empty);
             Log.Info($"Update available: {CurrentVersionText} -> {version.ToString(3)}");
             return Available = info;
         }
@@ -92,7 +92,8 @@ public sealed class UpdateService
     {
         var appFolder = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
         var sameRuntime = info.Runtime is not null && string.Equals(info.Runtime, InstalledRuntime(), StringComparison.Ordinal);
-        var url = sameRuntime && info.AppZipUrl is not null ? info.AppZipUrl : info.FullZipUrl ?? info.AppZipUrl;
+        var useZip = sameRuntime && info.AppZipUrl is not null;
+        var url = useZip ? info.AppZipUrl : info.SetupUrl;
         if (url is null || !CanWrite(appFolder))
         {
             OpenPage(info.PageUrl);
@@ -101,33 +102,26 @@ public sealed class UpdateService
 
         var work = Path.Combine(Path.GetTempPath(), $"Rawr-update-{info.Version.ToString(3)}");
         if (Directory.Exists(work)) Directory.Delete(work, recursive: true);
-        var files = Path.Combine(work, "files");
-        Directory.CreateDirectory(files);
-        var zip = Path.Combine(work, "update.zip");
+        Directory.CreateDirectory(work);
 
-        Log.Info($"Downloading update {info.Tag} ({(url == info.AppZipUrl ? "app only" : "full")}): {url}");
-        using (var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct))
+        Log.Info($"Downloading update {info.Tag} ({(useZip ? "app only" : "installer")}): {url}");
+        var download = Path.Combine(work, useZip ? "update.zip" : "Rawr-Setup.exe");
+        await DownloadAsync(url, download, progress, ct);
+
+        string source;
+        if (useZip)
         {
-            response.EnsureSuccessStatusCode();
-            var total = response.Content.Headers.ContentLength ?? 0;
-            await using var input = await response.Content.ReadAsStreamAsync(ct);
-            await using var output = File.Create(zip);
-            var buffer = new byte[1 << 16];
-            long done = 0;
-            int read;
-            while ((read = await input.ReadAsync(buffer, ct)) > 0)
-            {
-                await output.WriteAsync(buffer.AsMemory(0, read), ct);
-                done += read;
-                if (total > 0) progress?.Report((double)done / total);
-            }
+            var files = Path.Combine(work, "files");
+            await Task.Run(() => ZipFile.ExtractToDirectory(download, files, overwriteFiles: true), ct);
+            source = File.Exists(Path.Combine(files, "Rawr.exe"))
+                ? files
+                : Directory.GetDirectories(files).FirstOrDefault(d => File.Exists(Path.Combine(d, "Rawr.exe")))
+                  ?? throw new InvalidDataException("The update doesn't contain Rawr.exe.");
         }
-
-        await Task.Run(() => ZipFile.ExtractToDirectory(zip, files, overwriteFiles: true), ct);
-        var root = File.Exists(Path.Combine(files, "Rawr.exe"))
-            ? files
-            : Directory.GetDirectories(files).FirstOrDefault(d => File.Exists(Path.Combine(d, "Rawr.exe")));
-        if (root is null) throw new InvalidDataException("The update doesn't contain Rawr.exe.");
+        else
+        {
+            source = download;
+        }
 
         var script = Path.Combine(work, "apply-update.ps1");
         await File.WriteAllTextAsync(script, ApplyScript, ct);
@@ -139,15 +133,33 @@ public sealed class UpdateService
         foreach (var arg in new[]
                  {
                      "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", script,
-                     "-ProcessId", Environment.ProcessId.ToString(), "-Source", root, "-Target", appFolder, "-Work", work,
+                     "-ProcessId", Environment.ProcessId.ToString(), "-Source", source, "-Target", appFolder, "-Work", work,
                  })
         {
             start.ArgumentList.Add(arg);
         }
 
         Process.Start(start);
-        Log.Info($"Update {info.Tag} ready; Rawr closes so it can be copied in");
+        Log.Info($"Update {info.Tag} ready; Rawr closes so it can be applied");
         return true;
+    }
+
+    private static async Task DownloadAsync(string url, string path, IProgress<double>? progress, CancellationToken ct)
+    {
+        using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+        response.EnsureSuccessStatusCode();
+        var total = response.Content.Headers.ContentLength ?? 0;
+        await using var input = await response.Content.ReadAsStreamAsync(ct);
+        await using var output = File.Create(path);
+        var buffer = new byte[1 << 16];
+        long done = 0;
+        int read;
+        while ((read = await input.ReadAsync(buffer, ct)) > 0)
+        {
+            await output.WriteAsync(buffer.AsMemory(0, read), ct);
+            done += read;
+            if (total > 0) progress?.Report((double)done / total);
+        }
     }
 
     public static void OpenPage(string url)
@@ -167,11 +179,16 @@ public sealed class UpdateService
         $ErrorActionPreference = 'SilentlyContinue'
         Wait-Process -Id $ProcessId -Timeout 90
         Start-Sleep -Milliseconds 800
-        $ok = $false
-        for ($i = 0; $i -lt 10 -and -not $ok; $i++) {
-            robocopy $Source $Target /E /R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
-            $ok = $LASTEXITCODE -lt 8
-            if (-not $ok) { Start-Sleep -Seconds 2 }
+        if (Test-Path $Source -PathType Leaf) {
+            Start-Process $Source -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/DIR=`"$Target`"" -Wait
+        }
+        else {
+            $ok = $false
+            for ($i = 0; $i -lt 10 -and -not $ok; $i++) {
+                robocopy $Source $Target /E /R:2 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
+                $ok = $LASTEXITCODE -lt 8
+                if (-not $ok) { Start-Sleep -Seconds 2 }
+            }
         }
         Start-Process (Join-Path $Target 'Rawr.exe') -ArgumentList '--updated'
         Start-Sleep -Seconds 2

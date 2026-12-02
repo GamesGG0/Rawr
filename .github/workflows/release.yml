@@ -22,6 +22,7 @@ permissions:
 env:
   OBS_VERSION: 33.0.3
   MPV_BUILD: '20261111'
+  FFMPEG_VERSION: 9.0.2
 
 jobs:
   release:
@@ -49,7 +50,7 @@ jobs:
         id: deps
         with:
           path: lib
-          key: deps-obs${{ env.OBS_VERSION }}-mpv${{ env.MPV_BUILD }}-1
+          key: deps-obs${{ env.OBS_VERSION }}-mpv${{ env.MPV_BUILD }}-ffmpeg${{ env.FFMPEG_VERSION }}-1
 
       - name: Download dependencies
         if: steps.deps.outputs.cache-hit != 'true'
@@ -66,6 +67,12 @@ jobs:
           $archive = Get-ChildItem $tmp -Filter 'mpv-dev-*.7z' | Select-Object -First 1
           7z e $archive.FullName "-o$lib" libmpv-2.dll -y | Out-Null
           if (-not (Test-Path (Join-Path $lib 'libmpv-2.dll'))) { throw 'libmpv-2.dll not found' }
+
+          gh release download $env:FFMPEG_VERSION -R GyanD/codexffmpeg -p "ffmpeg-$env:FFMPEG_VERSION-essentials_build.7z" -D $tmp
+          7z e (Join-Path $tmp "ffmpeg-$env:FFMPEG_VERSION-essentials_build.7z") "-o$(Join-Path $tmp 'ffmpeg')" ffmpeg.exe ffprobe.exe -r -y | Out-Null
+          $ffmpegDir = Join-Path $lib 'ffmpeg'
+          New-Item -ItemType Directory -Force $ffmpegDir | Out-Null
+          Copy-Item (Join-Path $tmp 'ffmpeg\ffmpeg.exe'), (Join-Path $tmp 'ffmpeg\ffprobe.exe') $ffmpegDir
 
           gh release download $env:OBS_VERSION -R obsproject/obs-studio -p "OBS-Studio-$env:OBS_VERSION-Windows-x64.zip" -D $tmp
           $obsDir = Join-Path $tmp 'obs'
@@ -99,46 +106,116 @@ jobs:
         run: dotnet test Rawr.slnx -c Release --nologo
 
       - name: Publish
-        run: dotnet publish src/Rawr -c Release -o artifacts/publish --nologo -p:Version=${{ steps.version.outputs.version }}
+        run: |
+          $version = '${{ steps.version.outputs.version }}'
+          dotnet publish src/Rawr -c Release -r win-x64 --self-contained -o artifacts/publish --nologo -p:Version=$version
+          if ($LASTEXITCODE -ne 0) { throw 'publish failed' }
+          dotnet publish src/Rawr -c Release -r win-x64 --no-self-contained -o artifacts/app-only --nologo -p:Version=$version
+          if ($LASTEXITCODE -ne 0) { throw 'publish failed' }
+          Copy-Item lib/ffmpeg artifacts/publish/ffmpeg -Recurse
 
       - name: Package
-        id: package
         run: |
           $ErrorActionPreference = 'Stop'
           $version = '${{ steps.version.outputs.version }}'
-          $root = $pwd.Path
-          $lib = Join-Path $root 'lib'
-          $artifacts = Join-Path $root 'artifacts'
+          $artifacts = Join-Path $pwd.Path 'artifacts'
           $publish = Join-Path $artifacts 'publish'
+          $appOnly = Join-Path $artifacts 'app-only'
+          $lib = Join-Path $pwd.Path 'lib'
 
-          $entries = Get-ChildItem $lib -Recurse -File | Sort-Object FullName |
-              ForEach-Object { '{0}|{1}' -f $_.FullName.Substring($lib.Length + 1), $_.Length }
+          $engine = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+          $obsRuntime = Join-Path $lib 'obs-runtime'
+          Get-ChildItem $obsRuntime -Recurse -File | ForEach-Object { [void]$engine.Add($_.FullName.Substring($obsRuntime.Length + 1)) }
+          [void]$engine.Add('libmpv-2.dll')
+          $app = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+          Get-ChildItem $appOnly -Recurse -File | ForEach-Object {
+              $relative = $_.FullName.Substring($appOnly.Length + 1)
+              if (-not $engine.Contains($relative)) { [void]$app.Add($relative) }
+          }
+
+          $entries = [Collections.Generic.List[string]]::new()
+          Get-ChildItem $publish -Recurse -File | ForEach-Object {
+              $relative = $_.FullName.Substring($publish.Length + 1)
+              if (-not $app.Contains($relative)) { $entries.Add('{0}|{1}' -f $relative.ToLowerInvariant(), $_.Length) }
+          }
+          $entries.Sort([StringComparer]::Ordinal)
           $hash = [System.Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes(($entries -join "`n")))
           $runtime = 'rt-' + ([Convert]::ToHexString($hash)).Substring(0, 12).ToLowerInvariant()
           Set-Content (Join-Path $publish 'runtime.id') $runtime -NoNewline -Encoding ascii
 
-          $engineFiles = @{}
-          $obsRuntime = Join-Path $lib 'obs-runtime'
-          Get-ChildItem $obsRuntime -Recurse -File | ForEach-Object { $engineFiles[$_.FullName.Substring($obsRuntime.Length + 1).ToLowerInvariant()] = $true }
-          Get-ChildItem $lib -File | ForEach-Object { $engineFiles[$_.Name.ToLowerInvariant()] = $true }
-
-          Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $full = Join-Path $artifacts "Rawr-$version-full.zip"
-          [IO.Compression.ZipFile]::CreateFromDirectory($publish, $full, [IO.Compression.CompressionLevel]::Optimal, $false)
-
-          $appDir = Join-Path $artifacts 'app'
-          Get-ChildItem $publish -Recurse -File | ForEach-Object {
-              $relative = $_.FullName.Substring($publish.Length + 1)
-              if ($engineFiles.ContainsKey($relative.ToLowerInvariant())) { return }
-              $target = Join-Path $appDir $relative
+          $updateDir = Join-Path $artifacts 'update'
+          foreach ($relative in $app) {
+              $target = Join-Path $updateDir $relative
               New-Item -ItemType Directory -Force (Split-Path $target) | Out-Null
-              Copy-Item $_.FullName $target
+              Copy-Item (Join-Path $publish $relative) $target
           }
-          $app = Join-Path $artifacts "Rawr-$version-app.zip"
-          [IO.Compression.ZipFile]::CreateFromDirectory($appDir, $app, [IO.Compression.CompressionLevel]::Optimal, $false)
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = Join-Path $artifacts "Rawr-$version-update.zip"
+          [IO.Compression.ZipFile]::CreateFromDirectory($updateDir, $zip, [IO.Compression.CompressionLevel]::Optimal, $false)
 
           @{ version = $version; runtime = $runtime } | ConvertTo-Json | Set-Content (Join-Path $artifacts 'rawr-release.json') -Encoding utf8
-          Write-Host ("runtime {0}, full {1:N0} MB, app {2:N1} MB" -f $runtime, ((Get-Item $full).Length / 1MB), ((Get-Item $app).Length / 1MB))
+          Write-Host ("runtime {0}, update {1:N1} MB, {2} app files, {3} engine files" -f $runtime, ((Get-Item $zip).Length / 1MB), $app.Count, $entries.Count)
+
+      - name: Installer
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          $iss = Join-Path $env:RUNNER_TEMP 'rawr.iss'
+          $lines = @(
+              '[Setup]'
+              'AppId={{7C2B4E1A-5F3D-4B8E-9A61-2D0C8E4F7B35}'
+              'AppName=Rawr'
+              'AppVersion={#AppVersion}'
+              'AppVerName=Rawr {#AppVersion}'
+              'AppPublisher=PanConKisu'
+              'AppPublisherURL=https://github.com/PanConKisu/Rawr'
+              'DefaultDirName={localappdata}\Programs\Rawr'
+              'DisableProgramGroupPage=yes'
+              'DisableDirPage=auto'
+              'PrivilegesRequired=lowest'
+              'ArchitecturesAllowed=x64compatible'
+              'ArchitecturesInstallIn64BitMode=x64compatible'
+              'MinVersion=10.0.19041'
+              'OutputDir={#Root}\artifacts'
+              'OutputBaseFilename=Rawr-Setup-{#AppVersion}'
+              'SetupIconFile={#Root}\src\Rawr\Assets\rawr.ico'
+              'UninstallDisplayIcon={app}\Rawr.exe'
+              'UninstallDisplayName=Rawr'
+              'Compression=lzma2/max'
+              'SolidCompression=yes'
+              'LZMANumBlockThreads=4'
+              'WizardStyle=modern'
+              'CloseApplications=yes'
+              'RestartApplications=no'
+              ''
+              '[Languages]'
+              'Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"'
+              'Name: "en"; MessagesFile: "compiler:Default.isl"'
+              ''
+              '[Tasks]'
+              'Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"'
+              ''
+              '[Files]'
+              'Source: "{#Root}\artifacts\publish\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs'
+              ''
+              '[Icons]'
+              'Name: "{autoprograms}\Rawr"; Filename: "{app}\Rawr.exe"'
+              'Name: "{autodesktop}\Rawr"; Filename: "{app}\Rawr.exe"; Tasks: desktopicon'
+              ''
+              '[Registry]'
+              'Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "Rawr"; Flags: uninsdeletevalue dontcreatekey'
+              ''
+              '[Run]'
+              'Filename: "{app}\Rawr.exe"; Description: "{cm:LaunchProgram,Rawr}"; Flags: nowait postinstall skipifsilent'
+              ''
+              '[UninstallDelete]'
+              'Type: filesandordirs; Name: "{app}"'
+          )
+          Set-Content $iss $lines -Encoding utf8
+          & $iscc /Q "/DAppVersion=${{ steps.version.outputs.version }}" "/DRoot=$($pwd.Path)" $iss
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed' }
+          Get-Item artifacts/Rawr-Setup-*.exe | ForEach-Object { Write-Host ("{0}: {1:N0} MB" -f $_.Name, ($_.Length / 1MB)) }
 
       - name: Create release
         env:
@@ -149,7 +226,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $version = '${{ steps.version.outputs.version }}'
           $tag = "v$version"
-          $files = "artifacts/Rawr-$version-full.zip", "artifacts/Rawr-$version-app.zip", 'artifacts/rawr-release.json'
+          $files = "artifacts/Rawr-Setup-$version.exe", "artifacts/Rawr-$version-update.zip", 'artifacts/rawr-release.json'
           $releaseArgs = @('release', 'create', $tag) + $files + @('--title', "Rawr $version")
           if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
               $releaseArgs += @('--target', $env:GITHUB_SHA)

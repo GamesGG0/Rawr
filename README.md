@@ -32,7 +32,7 @@ A small card in the top-left corner that never steals focus and **never shows up
 
 ## Updates and error reports
 
-- **Updates** from GitHub releases: a minute after Rawr starts and every 6 hours (can be turned off in Settings, or use "Check now"). When a new version is out, **Update to X** appears in the top right along with a tray notification: Rawr downloads it, closes, copies the new files in and starts again. If the OBS engine didn't change, only the small zip with Rawr's own files is downloaded. Answering "No" skips that version.
+- **Updates** from GitHub releases: a minute after Rawr starts and every 6 hours (can be turned off in Settings, or use "Check now"). When a new version is out, **Update to X** appears in the top right along with a tray notification: Rawr downloads it, closes, applies it and starts again. If the bundled engine didn't change, only a ~1 MB package with Rawr's own files is downloaded; otherwise the installer runs silently. Answering "No" skips that version.
 - **Anonymous error reports** (can be turned off in Settings): when something fails, Rawr records what failed and where (error type, call stack with source file names, Rawr, Windows and .NET versions, the graphics card and the latest warnings from the log). Before saving it, the user name, PC name, paths inside the user's folder, e-mail addresses and clip/image names are removed. Every report is kept in `%LOCALAPPDATA%\Rawr\reports` (*See the reports* in Settings), so you can check exactly what is sent.
 - Reports go to a Sentry-compatible service (sentry.io or a self-hosted GlitchTip) when `RawrErrorReportDsn` in `Directory.Build.props` holds a DSN; when it is empty, they are only kept on the PC. The same error in one session produces a single report, with at most 10 per session.
 
@@ -94,12 +94,11 @@ A small card in the top-left corner that never steals focus and **never shows up
 
 You can also drag a video onto the window or open it with `Rawr.exe "path\to\clip.mp4"`.
 
-## Requirements
+## Installation
 
-- Windows 10 (2004) or Windows 11, x64.
-- [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) (included with the SDK).
-- **FFmpeg** (`ffmpeg.exe` and `ffprobe.exe`) on the `PATH` or next to `Rawr.exe`: `winget install Gyan.FFmpeg.Essentials`.
-- **libmpv** for the preview and the **OBS Studio 33.0.3** runtime for the recorder, both bundled in the release zips.
+Download `Rawr-Setup-<version>.exe` from the [releases](https://github.com/PanConKisu/Rawr/releases) page and run it. It installs for the current user (no administrator rights) and includes everything Rawr needs: the .NET runtime, FFmpeg, libmpv and the OBS Studio 33.0.3 engine.
+
+Requires Windows 10 (2004) or Windows 11, x64.
 
 ## Building
 
@@ -108,7 +107,7 @@ dotnet build Rawr.slnx -c Release
 dotnet test
 ```
 
-To run the recorder and the preview locally, place `libmpv-2.dll` in `lib\` and the OBS runtime (libobs and its modules) in `lib\obs-runtime\`; the build copies them next to the executable. The [release workflow](.github/workflows/release.yml) shows exactly which files are used.
+Building needs the .NET 10 SDK. To run the recorder and the preview locally, place `libmpv-2.dll` in `lib\` and the OBS runtime (libobs and its modules) in `lib\obs-runtime\`; the build copies them next to the executable. FFmpeg is looked up next to `Rawr.exe`, in its `ffmpeg\` folder or on the `PATH`. The [release workflow](.github/workflows/release.yml) shows exactly which files are used.
 
 ## Releases
 
@@ -119,7 +118,7 @@ git tag -a v0.9.0 -m "What changed"
 git push origin v0.9.0
 ```
 
-The workflow downloads the dependencies, runs the tests and publishes `Rawr-<version>-full.zip`, `Rawr-<version>-app.zip` and `rawr-release.json`, which the in-app updater reads.
+The workflow downloads the dependencies, runs the tests and publishes the installer `Rawr-Setup-<version>.exe`, plus `Rawr-<version>-update.zip` and `rawr-release.json`, which the in-app updater uses.
 
 ## How it's built
 
