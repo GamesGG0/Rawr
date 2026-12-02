@@ -109,6 +109,10 @@ public sealed class RecorderSettings
 
     public bool PlaySounds { get; set; } = true;
 
+    public bool PlayStartupSound { get; set; } = true;
+
+    public string? StartupSoundPath { get; set; }
+
     public string? StartSoundPath { get; set; }
 
     public string? SavedSoundPath { get; set; }

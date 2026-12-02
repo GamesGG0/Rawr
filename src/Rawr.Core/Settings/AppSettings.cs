@@ -48,6 +48,8 @@ public sealed class AppSettings
 
     public bool ShowOverlay { get; set; } = true;
 
+    public bool ShowOverlayInCaptures { get; set; }
+
     public List<string> Favorites { get; set; } = [];
 
     public Streak.StreakData Streak { get; set; } = new();

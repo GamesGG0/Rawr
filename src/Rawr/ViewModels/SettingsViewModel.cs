@@ -28,6 +28,7 @@ public sealed class SettingsViewModel : ObservableObject
     private AccentColor _accent;
     private string _userName;
     private bool _showOverlay;
+    private bool _showOverlayInCaptures;
     private IconColorMode _iconColor;
     private bool _checkForUpdates;
     private bool _sendErrorReports;
@@ -42,6 +43,7 @@ public sealed class SettingsViewModel : ObservableObject
         _originalAccent = _accent = settings.Accent;
         _userName = settings.UserName ?? string.Empty;
         _showOverlay = settings.ShowOverlay;
+        _showOverlayInCaptures = settings.ShowOverlayInCaptures;
         _iconColor = settings.IconColor;
         _checkForUpdates = settings.CheckForUpdates;
         _sendErrorReports = settings.SendErrorReports;
@@ -137,6 +139,8 @@ public sealed class SettingsViewModel : ObservableObject
     public string UserName { get => _userName; set => Set(ref _userName, value ?? string.Empty); }
 
     public bool ShowOverlay { get => _showOverlay; set => Set(ref _showOverlay, value); }
+
+    public bool ShowOverlayInCaptures { get => _showOverlayInCaptures; set => Set(ref _showOverlayInCaptures, value); }
 
     public bool OpenEditorAfterSave
     {
@@ -441,6 +445,24 @@ public sealed class SettingsViewModel : ObservableObject
         }
     }
 
+    public bool PlayStartupSound
+    {
+        get => Recorder.PlayStartupSound;
+        set
+        {
+            Recorder.PlayStartupSound = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string StartupSoundText => SoundName(Recorder.StartupSoundPath);
+
+    public void SetStartupSound(string? path)
+    {
+        Recorder.StartupSoundPath = path;
+        OnPropertyChanged(nameof(StartupSoundText));
+    }
+
     public string StartSoundText => SoundName(Recorder.StartSoundPath);
 
     public string SavedSoundText => SoundName(Recorder.SavedSoundPath);
@@ -495,6 +517,7 @@ public sealed class SettingsViewModel : ObservableObject
         settings.Accent = _accent;
         settings.UserName = _userName.Trim();
         settings.ShowOverlay = _showOverlay;
+        settings.ShowOverlayInCaptures = _showOverlayInCaptures;
         settings.IconColor = _iconColor;
         settings.CheckForUpdates = _checkForUpdates;
         settings.SendErrorReports = _sendErrorReports;
@@ -537,6 +560,7 @@ public sealed class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(TimelapseHotkeyDisplay));
         OnPropertyChanged(nameof(StartSoundText));
         OnPropertyChanged(nameof(SavedSoundText));
+        OnPropertyChanged(nameof(StartupSoundText));
         OnPropertyChanged(nameof(SecondsBeforeText));
         OnPropertyChanged(nameof(SecondsAfterText));
         OnPropertyChanged(nameof(StorageLimitText));

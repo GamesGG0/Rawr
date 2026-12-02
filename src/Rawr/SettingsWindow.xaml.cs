@@ -92,7 +92,7 @@ public partial class SettingsWindow : Window
         var dialog = new OpenFileDialog { Title = Loc.T("settings.dialog.sound"), Filter = Loc.T("settings.dialog.sound.filter") };
         if (dialog.ShowDialog(this) != true) return;
 
-        var isStart = IsStart(sender);
+        var kind = Kind(sender);
         var error = await Sounds.PrepareAsync(dialog.FileName);
         if (error is not null)
         {
@@ -101,8 +101,7 @@ public partial class SettingsWindow : Window
         }
 
         _vm.SoundError = null;
-        if (isStart) _vm.SetStartSound(dialog.FileName);
-        else _vm.SetSavedSound(dialog.FileName);
+        SetSound(kind, dialog.FileName);
     }
 
     private static SoundService Sounds => App.Instance.Sounds ?? (_fallbackSounds ??= new SoundService());
@@ -111,14 +110,19 @@ public partial class SettingsWindow : Window
 
     private void OnResetSoundClick(object sender, RoutedEventArgs e)
     {
-        if (IsStart(sender)) _vm.SetStartSound(null);
-        else _vm.SetSavedSound(null);
+        SetSound(Kind(sender), null);
     }
 
     private void OnTestSoundClick(object sender, RoutedEventArgs e)
     {
-        if (IsStart(sender)) Sounds.Play(ClipSound.Start, _vm.Recorder.StartSoundPath, _vm.SoundVolume);
-        else Sounds.Play(ClipSound.Saved, _vm.Recorder.SavedSoundPath, _vm.SoundVolume);
+        var kind = Kind(sender);
+        var path = kind switch
+        {
+            ClipSound.Start => _vm.Recorder.StartSoundPath,
+            ClipSound.Saved => _vm.Recorder.SavedSoundPath,
+            _ => _vm.Recorder.StartupSoundPath,
+        };
+        Sounds.Play(kind, path, _vm.SoundVolume);
     }
 
     private async void OnSaveClick(object sender, RoutedEventArgs e)
@@ -155,5 +159,26 @@ public partial class SettingsWindow : Window
         if (!_saved) _vm.Cancel();
     }
 
-    private static bool IsStart(object sender) => (sender as FrameworkElement)?.Tag as string == "start";
+    private void SetSound(ClipSound kind, string? path)
+    {
+        switch (kind)
+        {
+            case ClipSound.Start:
+                _vm.SetStartSound(path);
+                break;
+            case ClipSound.Saved:
+                _vm.SetSavedSound(path);
+                break;
+            default:
+                _vm.SetStartupSound(path);
+                break;
+        }
+    }
+
+    private static ClipSound Kind(object sender) => ((sender as FrameworkElement)?.Tag as string) switch
+    {
+        "start" => ClipSound.Start,
+        "saved" => ClipSound.Saved,
+        _ => ClipSound.Startup,
+    };
 }

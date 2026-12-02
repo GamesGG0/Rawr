@@ -14,6 +14,16 @@ public sealed class OverlayService
 
     public bool Enabled { get; set; } = true;
 
+    public bool VisibleInCaptures
+    {
+        get => !OverlayWindow.ExcludeFromCapture;
+        set
+        {
+            OverlayWindow.ExcludeFromCapture = !value;
+            _window?.ApplyCaptureMode();
+        }
+    }
+
     public void ShowReady() => Show(Loc.T("overlay.ready.title"), Loc.T("overlay.ready.sub"), OverlayIcon.Cat);
 
     public void ShowGame(ImageSource? icon) => Show(Loc.T("overlay.game.title"), Loc.T("overlay.game.sub"), OverlayIcon.Game, icon);

@@ -12,6 +12,8 @@ public enum ClipSound
     Start,
 
     Saved,
+
+    Startup,
 }
 
 public sealed class SoundService
@@ -32,6 +34,7 @@ public sealed class SoundService
             Directory.CreateDirectory(SoundDirectory);
             File.WriteAllBytes(DefaultPath(ClipSound.Start), Synthesize([(880, 0.06), (1320, 0.09)]));
             File.WriteAllBytes(DefaultPath(ClipSound.Saved), Synthesize([(660, 0.07), (880, 0.07), (1320, 0.16)]));
+            File.WriteAllBytes(DefaultPath(ClipSound.Startup), Synthesize([(587.33, 0.11), (880, 0.11), (1174.66, 0.34)], 0.14));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -39,8 +42,12 @@ public sealed class SoundService
         }
     }
 
-    public static string DefaultPath(ClipSound sound) =>
-        Path.Combine(SoundDirectory, sound == ClipSound.Start ? "start.wav" : "saved.wav");
+    public static string DefaultPath(ClipSound sound) => Path.Combine(SoundDirectory, sound switch
+    {
+        ClipSound.Start => "start.wav",
+        ClipSound.Saved => "saved.wav",
+        _ => "startup.wav",
+    });
 
     public async Task<string?> PrepareAsync(string? path)
     {
@@ -105,10 +112,9 @@ public sealed class SoundService
         _playing.Remove(player);
     }
 
-    private static byte[] Synthesize((double Frequency, double Seconds)[] notes)
+    private static byte[] Synthesize((double Frequency, double Seconds)[] notes, double amplitude = 0.32)
     {
         const int rate = 48000;
-        const double amplitude = 0.32;
         var samples = new List<short>();
         foreach (var (frequency, seconds) in notes)
         {

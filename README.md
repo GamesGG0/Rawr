@@ -13,7 +13,7 @@ A **lightweight, native** clip recorder and editor for Windows (English / Spanis
 
 ## On-screen notices
 
-A small card in the top-left corner that never steals focus and **never shows up in clips** (it is excluded from screen capture): "Recording!", "Game detected!" (with the game's icon), "Screen in sight!", "Got that in 4K!" and, if you keep recording for more than 3 s after the hotkey, "On it!" → "Recording 10 more seconds" with a countdown. It isn't visible over games in *exclusive* fullscreen (it is in borderless windowed mode, the default for most current games).
+A small card in the top-left corner that never steals focus and, by default, **stays out of clips and screenshots** (Settings can make it visible in captures): "Recording!", "Game detected!" (with the game's icon), "Screen in sight!", "Got that in 4K!" and, if you keep recording for more than 3 s after the hotkey, "On it!" → "Recording 10 more seconds" with a countdown. It isn't visible over games in *exclusive* fullscreen (it is in borderless windowed mode, the default for most current games).
 
 ## Recorder (system tray)
 
@@ -26,7 +26,7 @@ A small card in the top-left corner that never steals focus and **never shows up
   - Saving waits as long as the encoder keeps making progress, even on a busy PC; only an encoder that has completely stopped counts as stuck and restarts the recorder.
 - **Global hotkey** (`F8` by default) to save the last *N* seconds, optionally **keeping recording** for a few more seconds after pressing it.
 - Clip tracks: **Mix**, **Desktop** (or **Game** with "game audio only"), **Mic** and **Discord** (per-application capture). The editor turns off, by default, tracks that would duplicate sound.
-- **Sounds** when the hotkey is pressed and when the clip is saved (built-in or custom), and a notification you can click to edit the clip.
+- **Sounds** when Rawr starts, when the hotkey is pressed and when the clip is saved (built-in or custom, each can be turned off), and a notification you can click to edit the clip.
 - **Settings**: resolution, fps, quality, encoder, audio devices and volumes, folder, **storage limit** (deletes the oldest clips), start with Windows, language.
 - Single instance: opening a clip with Rawr while it is already in the tray opens it in the existing editor.
 

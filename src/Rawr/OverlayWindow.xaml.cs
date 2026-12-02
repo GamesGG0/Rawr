@@ -22,6 +22,7 @@ public partial class OverlayWindow : Window
     private const int WsExTransparent = 0x20;
     private const int WsExToolWindow = 0x80;
     private const int WsExNoActivate = 0x08000000;
+    private const uint WdaNone = 0;
     private const uint WdaExcludeFromCapture = 0x11;
 
     public OverlayWindow()
@@ -87,9 +88,16 @@ public partial class OverlayWindow : Window
         base.OnSourceInitialized(e);
         var hwnd = new WindowInteropHelper(this).Handle;
         SetWindowLong(hwnd, GwlExStyle, GetWindowLong(hwnd, GwlExStyle) | WsExTransparent | WsExToolWindow | WsExNoActivate);
-        if (ExcludeFromCapture && !SetWindowDisplayAffinity(hwnd, WdaExcludeFromCapture))
+        ApplyCaptureMode();
+    }
+
+    public void ApplyCaptureMode()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) return;
+        if (!SetWindowDisplayAffinity(hwnd, ExcludeFromCapture ? WdaExcludeFromCapture : WdaNone))
         {
-            Log.Warn("Could not exclude the on-screen notice from capture (Windows 10 2004+ required).");
+            Log.Warn("Could not change the on-screen notice's capture mode (Windows 10 2004+ required).");
         }
     }
 

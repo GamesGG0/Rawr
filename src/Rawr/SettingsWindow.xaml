@@ -133,6 +133,9 @@
                         <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.openEditorAfterSave}" IsChecked="{Binding OpenEditorAfterSave}" Margin="0,0,0,12"/>
                         <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.overlay}" IsChecked="{Binding ShowOverlay}"/>
                         <TextBlock Text="{l:T settings.overlay.hint}" Style="{StaticResource Hint}" Margin="46,4,0,0"/>
+                        <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.overlayInCaptures}" IsChecked="{Binding ShowOverlayInCaptures}"
+                                  IsEnabled="{Binding ShowOverlay}" Margin="46,10,0,0"/>
+                        <TextBlock Text="{l:T settings.overlayInCaptures.hint}" Style="{StaticResource Hint}" Margin="92,4,0,0"/>
 
                         <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.updates}" IsChecked="{Binding CheckForUpdates}" Margin="0,16,0,0"
                                   IsEnabled="{Binding UpdatesConfigured}"/>
@@ -374,7 +377,25 @@
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
                         <TextBlock Text="{l:T settings.sounds}" Style="{StaticResource SectionTitle}"/>
-                        <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.playSounds}" IsChecked="{Binding PlaySounds}" Margin="0,0,0,14"/>
+                        <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.playStartupSound}" IsChecked="{Binding PlayStartupSound}" Margin="0,0,0,14"/>
+                        <StackPanel IsEnabled="{Binding PlayStartupSound}">
+                            <Grid Style="{StaticResource Row}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="230"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{l:T settings.soundStartup}" Style="{StaticResource FieldLabel}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding StartupSoundText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                    <Button Content="{l:T settings.test}" Tag="startup" Click="OnTestSoundClick"/>
+                                    <Button Content="{l:T common.browse}" Tag="startup" Click="OnBrowseSoundClick" Margin="8,0,0,0"/>
+                                    <Button Content="{l:T settings.reset}" Tag="startup" Click="OnResetSoundClick" Margin="8,0,0,0"/>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                        <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.playSounds}" IsChecked="{Binding PlaySounds}" Margin="0,4,0,14"/>
 
                         <StackPanel IsEnabled="{Binding PlaySounds}">
                             <Grid Style="{StaticResource Row}">
@@ -407,20 +428,20 @@
                                     <Button Content="{l:T settings.reset}" Tag="saved" Click="OnResetSoundClick" Margin="8,0,0,0"/>
                                 </StackPanel>
                             </Grid>
-                            <TextBlock Text="{Binding SoundError}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap"
-                                       Margin="0,-4,0,12" Visibility="{Binding SoundError, Converter={StaticResource NotEmptyToVis}}"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="230"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="60"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="{l:T settings.volume}" Style="{StaticResource FieldLabel}"/>
-                                <Slider Grid.Column="1" Minimum="0" Maximum="1" SmallChange="0.05" LargeChange="0.1" Value="{Binding SoundVolume}" VerticalAlignment="Center"/>
-                                <TextBlock Grid.Column="2" Text="{Binding SoundVolumeText}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                           Foreground="{DynamicResource TextMutedBrush}" Typography.NumeralAlignment="Tabular"/>
-                            </Grid>
                         </StackPanel>
+                        <TextBlock Text="{Binding SoundError}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap"
+                                   Margin="0,-4,0,12" Visibility="{Binding SoundError, Converter={StaticResource NotEmptyToVis}}"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="230"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="60"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{l:T settings.volume}" Style="{StaticResource FieldLabel}"/>
+                            <Slider Grid.Column="1" Minimum="0" Maximum="1" SmallChange="0.05" LargeChange="0.1" Value="{Binding SoundVolume}" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="2" Text="{Binding SoundVolumeText}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextMutedBrush}" Typography.NumeralAlignment="Tabular"/>
+                        </Grid>
                     </StackPanel>
                 </Border>
 

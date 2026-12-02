@@ -43,6 +43,8 @@ public partial class App : Application
 
     public SoundService? Sounds { get; private set; }
 
+    private bool _startupSoundPlayed;
+
     public OverlayService Overlay { get; } = new();
 
     public DetectedGame? CurrentGame => Recorder?.GameActive == true ? _detectedGame : null;
@@ -133,6 +135,7 @@ public partial class App : Application
         Clips = new ClipsService(Settings);
         Scene = new SceneService(Dispatcher, Path.GetDirectoryName(Path.GetFullPath(Settings.FilePath ?? AppSettings.DefaultPath))!);
         Overlay.Enabled = Settings.ShowOverlay;
+        Overlay.VisibleInCaptures = Settings.ShowOverlayInCaptures;
         Log.Info($"Rawr started ({string.Join(' ', args)})");
 
         var withRecorder = !debugRun || args.Contains("--debug-recorder");
@@ -269,6 +272,7 @@ public partial class App : Application
         RegisterHotkey();
         PrepareCustomSounds();
         Overlay.Enabled = Settings.ShowOverlay;
+        Overlay.VisibleInCaptures = Settings.ShowOverlayInCaptures;
         RefreshStatus();
         await Clips.RefreshAsync();
         UpdateGameDetector();
@@ -354,6 +358,7 @@ public partial class App : Application
     {
         Sounds = new SoundService();
         PrepareCustomSounds();
+        PlayStartupSound();
         Recorder = new RecorderService(Dispatcher);
         Scene.Recorder = Recorder;
         Recorder.OverlayProvider = Scene.BuildSpecs;
@@ -531,11 +536,21 @@ public partial class App : Application
         else if (!wanted && _games.IsRunning) _games.Stop();
     }
 
+    private void PlayStartupSound()
+    {
+        if (_startupSoundPlayed || Sounds is null) return;
+        _startupSoundPlayed = true;
+        if (Environment.GetCommandLineArgs().Any(a => a.StartsWith("--debug-", StringComparison.Ordinal))) return;
+        var settings = Settings.Recorder;
+        if (settings.PlayStartupSound) Sounds.Play(ClipSound.Startup, settings.StartupSoundPath, settings.SoundVolume);
+    }
+
     private void PrepareCustomSounds()
     {
         if (Sounds is null) return;
         _ = Sounds.PrepareAsync(Settings.Recorder.StartSoundPath);
         _ = Sounds.PrepareAsync(Settings.Recorder.SavedSoundPath);
+        _ = Sounds.PrepareAsync(Settings.Recorder.StartupSoundPath);
     }
 
     private void RegisterHotkey()
