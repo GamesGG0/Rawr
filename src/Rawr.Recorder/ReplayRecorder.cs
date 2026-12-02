@@ -113,6 +113,7 @@ public sealed partial class ReplayRecorder : IDisposable
 
         if (_videoOptions is not null && !_videoOptions.SameVideo(options))
         {
+            ObsNative.WaitForDestroyQueue();
             _obs!.SetVideo(v => v.BaseResolution(options.BaseWidth, options.BaseHeight)
                 .OutputResolution(options.Width, options.Height)
                 .Fps(options.Fps, 1));
@@ -397,6 +398,7 @@ public sealed partial class ReplayRecorder : IDisposable
             Environment.CurrentDirectory = previousDirectory;
         }
         _videoOptions = options;
+        ObsNative.InstallUiTaskHandler();
         ProcessPriority.Raise();
         ObsVersion = Obs.Version;
         Log.Info($"libobs {ObsVersion} initialized");

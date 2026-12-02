@@ -59,6 +59,11 @@ public partial class EditorView
 
                 if (args.Contains("--debug-restart-recorder"))
                 {
+                    if (Enum.TryParse<Core.Settings.RecordingResolution>(Get("--debug-restart-resolution"), out var resolution))
+                    {
+                        App.Instance.Settings.Recorder.Resolution = resolution;
+                    }
+
                     await recorder.ApplyAsync(App.Instance.Settings.Recorder, forceRestart: true);
                     for (var i = 0; i < 300 && recorder.State is not RecorderState.Recording; i++) await Task.Delay(100);
                     Log.Info($"DEBUG recorder restarted: {recorder.State} {recorder.Error}");
