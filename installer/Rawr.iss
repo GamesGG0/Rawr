@@ -58,8 +58,8 @@ en.PartLibmpv=Video preview (libmpv)
 es.PartLibmpv=Vista previa de video (libmpv)
 en.DownloadingPart=Downloading %1 (%2 of %3)
 es.DownloadingPart=Descargando %1 (%2 de %3)
-en.DownloadedSize=%1 MB of %2 MB
-es.DownloadedSize=%1 MB de %2 MB
+en.DownloadedSize=%1 · %2 MB of %3 MB
+es.DownloadedSize=%1 · %2 MB de %3 MB
 en.Unpacking=Unpacking %1...
 es.Unpacking=Descomprimiendo %1...
 en.DownloadFailed=Could not download %1.%n%n%2%n%nCheck your internet connection, or install Rawr with Rawr-Offline-Setup from the releases page.
@@ -137,7 +137,7 @@ end;
 
 function PartTitle(Index: Integer): String;
 begin
-  Result := FmtMessage(CustomMessage('DownloadingPart'), [PartName(Index), IntToStr(Index + 1), IntToStr(PartCount)]);
+  Result := FmtMessage(CustomMessage('DownloadingPart'), [PartFile(Index), IntToStr(Index + 1), IntToStr(PartCount)]);
 end;
 
 function OnDownloadProgress(const Url, FileName: String; const Progress, ProgressMax: Int64): Boolean;
@@ -146,9 +146,9 @@ var
 begin
   if DownloadPage <> nil then
   begin
-    Size := '';
+    Size := PartName(CurrentPart);
     if ProgressMax > 0 then
-      Size := FmtMessage(CustomMessage('DownloadedSize'), [IntToStr(Progress div 1048576), IntToStr(ProgressMax div 1048576)]);
+      Size := FmtMessage(CustomMessage('DownloadedSize'), [PartName(CurrentPart), IntToStr(Progress div 1048576), IntToStr(ProgressMax div 1048576)]);
     DownloadPage.SetText(PartTitle(CurrentPart), Size);
     DownloadPage.SetProgress(Progress, ProgressMax);
   end;
@@ -182,7 +182,7 @@ begin
   if CurPageID <> wpReady then exit;
   DownloadPage.Show;
   try
-    DownloadPage.SetText(PartTitle(0), '');
+    DownloadPage.SetText(PartTitle(0), PartName(0));
     Error := DownloadParts;
   finally
     DownloadPage.Hide;
