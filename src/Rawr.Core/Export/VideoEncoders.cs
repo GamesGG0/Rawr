@@ -194,6 +194,28 @@ public static class EncoderDetector
 
     internal sealed record GpuInventory(HashSet<EncoderVendor> Vendors, string DriverKey);
 
+    public static IReadOnlyList<string> GpuNames()
+    {
+        var names = new List<string>();
+        try
+        {
+            using var displayClass = Registry.LocalMachine.OpenSubKey(
+                @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}");
+            if (displayClass is null) return names;
+            foreach (var name in displayClass.GetSubKeyNames().Where(n => n.All(char.IsDigit)).Order(StringComparer.Ordinal))
+            {
+                using var adapter = displayClass.OpenSubKey(name);
+                if (VendorFromDeviceId(adapter?.GetValue("MatchingDeviceId") as string) is null) continue;
+                if (adapter?.GetValue("DriverDesc") is string description && !names.Contains(description)) names.Add(description);
+            }
+        }
+        catch (Exception ex) when (ex is SecurityException or UnauthorizedAccessException or IOException)
+        {
+        }
+
+        return names;
+    }
+
     internal static GpuInventory ReadInstalledGpus()
     {
         var vendors = new HashSet<EncoderVendor>();

@@ -209,15 +209,8 @@ public sealed partial class ErrorReporter
 
     private static string GpuName()
     {
-        try
-        {
-            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\0000");
-            return key?.GetValue("DriverDesc") as string ?? "unknown";
-        }
-        catch (Exception)
-        {
-            return "unknown";
-        }
+        var names = Core.Export.EncoderDetector.GpuNames();
+        return names.Count == 0 ? "unknown" : string.Join(" + ", names);
     }
 
     [GeneratedRegex(@"\d+|[A-Za-z]:\\[^\s'""]+")]
