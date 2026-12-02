@@ -165,25 +165,37 @@ jobs:
           }
 
           Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $updateDir = Join-Path $artifacts 'update'
-          Copy-Files $app $updateDir
-          $zip = Join-Path $artifacts "Rawr-$version-update.zip"
-          [IO.Compression.ZipFile]::CreateFromDirectory($updateDir, $zip, [IO.Compression.CompressionLevel]::Optimal, $false)
-
-          $online = Join-Path $artifacts 'online'
-          Copy-Files (@($app) + 'runtime.id') $online
-
-          foreach ($name in $parts.Keys) {
+          $installed = [ordered]@{}
+          $components = [ordered]@{}
+          foreach ($name in 'dotnet', 'obs', 'chromium', 'ffmpeg', 'libmpv') {
               $dir = Join-Path $artifacts "parts\$name"
               Copy-Files $parts[$name] $dir
+              $lines = [Collections.Generic.List[string]]::new()
+              foreach ($relative in $parts[$name]) {
+                  $file = Get-Item (Join-Path $publish $relative)
+                  $lines.Add(('{0}|{1}|{2}' -f $relative.ToLowerInvariant(), $file.Length, (Get-FileHash $file.FullName -Algorithm SHA256).Hash))
+              }
+              $lines.Sort([StringComparer]::Ordinal)
+              $id = ([Convert]::ToHexString([System.Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes(($lines -join "`n"))))).Substring(0, 16).ToLowerInvariant()
               $partZip = Join-Path $artifacts "rawr-$name.zip"
               [IO.Compression.ZipFile]::CreateFromDirectory($dir, $partZip, [IO.Compression.CompressionLevel]::Optimal, $false)
               $sha = (Get-FileHash $partZip -Algorithm SHA256).Hash.ToLowerInvariant()
               "HASH_$($name.ToUpperInvariant())=$sha" >> $env:GITHUB_ENV
-              Write-Host ("{0}: {1} files, {2:N1} MB" -f $name, $parts[$name].Count, ((Get-Item $partZip).Length / 1MB))
+              $installed[$name] = $id
+              $components[$name] = [ordered]@{ id = $id; sha256 = $sha; size = (Get-Item $partZip).Length }
+              Write-Host ("{0}: {1} files, {2:N1} MB, id {3}" -f $name, $parts[$name].Count, ((Get-Item $partZip).Length / 1MB), $id)
           }
 
-          @{ version = $version; runtime = $runtime } | ConvertTo-Json | Set-Content (Join-Path $artifacts 'rawr-release.json') -Encoding utf8
+          $installed | ConvertTo-Json | Set-Content (Join-Path $publish 'components.json') -Encoding utf8
+          $online = Join-Path $artifacts 'online'
+          Copy-Files (@($app) + 'runtime.id' + 'components.json') $online
+          $updateDir = Join-Path $artifacts 'update'
+          Copy-Files (@($app) + 'runtime.id' + 'components.json') $updateDir
+          $zip = Join-Path $artifacts "Rawr-$version-update.zip"
+          [IO.Compression.ZipFile]::CreateFromDirectory($updateDir, $zip, [IO.Compression.CompressionLevel]::Optimal, $false)
+
+          [ordered]@{ version = $version; runtime = $runtime; components = $components } | ConvertTo-Json -Depth 4 |
+              Set-Content (Join-Path $artifacts 'rawr-release.json') -Encoding utf8
           Write-Host ("runtime {0}, update {1:N1} MB, {2} app files, {3} engine files" -f $runtime, ((Get-Item $zip).Length / 1MB), $app.Count, $entries.Count)
 
       - name: Installers

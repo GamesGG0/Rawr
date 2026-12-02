@@ -96,6 +96,24 @@ public partial class App : Application
                 probe.Report($"Could not open clip on {Environment.MachineName}", ex, fatal: true);
             }
         }
+
+        if (Arg(args, "--debug-update-prepare") is { } fakeInstall)
+        {
+            _ = Task.Run(async () =>
+            {
+                var info = await Updates.CheckAsync();
+                if (info is null)
+                {
+                    Log.Info("DEBUG update: none available");
+                    return;
+                }
+
+                var work = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(fakeInstall))!, "update-work");
+                var source = await UpdateService.PrepareAsync(info, fakeInstall, work, null);
+                var files = source is not null && Directory.Exists(source) ? Directory.GetFiles(source, "*", SearchOption.AllDirectories).Length : 0;
+                Log.Info($"DEBUG update {info.Tag}: source={source} files={files}");
+            });
+        }
 #endif
         if (!debugRun)
         {

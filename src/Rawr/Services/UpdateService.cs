@@ -9,7 +9,12 @@ using Rawr.Core.Diagnostics;
 
 namespace Rawr.Services;
 
-public sealed record UpdateInfo(Version Version, string Tag, string PageUrl, string? AppZipUrl, string? SetupUrl, string? Runtime, string Notes);
+public sealed record UpdateInfo(Version Version, string Tag, string PageUrl, string? AppZipUrl, string? SetupUrl, string? Runtime, string Notes)
+{
+    public IReadOnlyList<UpdateComponent> Components { get; init; } = [];
+}
+
+public sealed record UpdateComponent(string Name, string Id, string Sha256, string Url);
 
 public sealed class UpdateService
 {
@@ -61,6 +66,7 @@ public sealed class UpdateService
             if (!TryParseVersion(tag, out var version) || version <= CurrentVersion) return Available = null;
 
             string? appZip = null, setup = null, offline = null, manifest = null;
+            var parts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var asset in root.GetProperty("assets").EnumerateArray())
             {
                 var name = asset.GetProperty("name").GetString() ?? string.Empty;
@@ -69,17 +75,33 @@ public sealed class UpdateService
                 else if (name.StartsWith("Rawr-Offline-Setup", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) offline = url;
                 else if (name.StartsWith("Rawr-Setup", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) setup = url;
                 else if (name.Equals("rawr-release.json", StringComparison.OrdinalIgnoreCase)) manifest = url;
+                else if (name.StartsWith("rawr-", StringComparison.Ordinal) && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) && url is not null) parts[name[5..^4]] = url;
             }
 
             string? runtime = null;
+            var components = new List<UpdateComponent>();
             if (manifest is not null)
             {
                 using var manifestJson = JsonDocument.Parse(await Http.GetStringAsync(manifest, ct));
                 if (manifestJson.RootElement.TryGetProperty("runtime", out var r)) runtime = r.GetString();
+                if (manifestJson.RootElement.TryGetProperty("components", out var list) && list.ValueKind == JsonValueKind.Object)
+                {
+                    foreach (var part in list.EnumerateObject())
+                    {
+                        if (part.Value.GetProperty("id").GetString() is { } id && part.Value.GetProperty("sha256").GetString() is { } sha
+                            && parts.TryGetValue(part.Name, out var partUrl))
+                        {
+                            components.Add(new UpdateComponent(part.Name, id, sha, partUrl));
+                        }
+                    }
+                }
             }
 
             var info = new UpdateInfo(version, tag, root.GetProperty("html_url").GetString() ?? $"https://github.com/{Repository}/releases",
-                appZip, offline ?? setup, runtime, root.TryGetProperty("body", out var body) ? body.GetString() ?? string.Empty : string.Empty);
+                appZip, offline ?? setup, runtime, root.TryGetProperty("body", out var body) ? body.GetString() ?? string.Empty : string.Empty)
+            {
+                Components = components,
+            };
             Log.Info($"Update available: {CurrentVersionText} -> {version.ToString(3)}");
             return Available = info;
         }
@@ -93,38 +115,14 @@ public sealed class UpdateService
     public async Task<bool> InstallAsync(UpdateInfo info, IProgress<double>? progress, CancellationToken ct = default)
     {
         var appFolder = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
-        var sameRuntime = info.Runtime is not null && string.Equals(info.Runtime, InstalledRuntime(), StringComparison.Ordinal);
-        var useZip = sameRuntime && info.AppZipUrl is not null;
-        var url = useZip ? info.AppZipUrl : info.SetupUrl;
-        if (url is null)
+        var work = Path.Combine(Path.GetTempPath(), $"Rawr-update-{info.Version.ToString(3)}");
+        if (await PrepareAsync(info, appFolder, work, progress, ct) is not { } source)
         {
             OpenPage(info.PageUrl);
             return false;
         }
 
-        var work = Path.Combine(Path.GetTempPath(), $"Rawr-update-{info.Version.ToString(3)}");
-        if (Directory.Exists(work)) Directory.Delete(work, recursive: true);
-        Directory.CreateDirectory(work);
-
-        Log.Info($"Downloading update {info.Tag} ({(useZip ? "app only" : "installer")}): {url}");
-        var download = Path.Combine(work, useZip ? "update.zip" : "Rawr-Setup.exe");
-        await DownloadAsync(url, download, progress, ct);
-
-        string source;
-        if (useZip)
-        {
-            var files = Path.Combine(work, "files");
-            await Task.Run(() => ZipFile.ExtractToDirectory(download, files, overwriteFiles: true), ct);
-            source = File.Exists(Path.Combine(files, "Rawr.exe"))
-                ? files
-                : Directory.GetDirectories(files).FirstOrDefault(d => File.Exists(Path.Combine(d, "Rawr.exe")))
-                  ?? throw new InvalidDataException("The update doesn't contain Rawr.exe.");
-        }
-        else
-        {
-            source = download;
-        }
-
+        var useZip = Directory.Exists(source);
         var script = Path.Combine(work, "apply-update.ps1");
         await File.WriteAllTextAsync(script, ApplyScript, ct);
         var elevate = useZip && !CanWrite(appFolder);
@@ -153,6 +151,61 @@ public sealed class UpdateService
 
         Log.Info($"Update {info.Tag} ready; Rawr closes so it can be applied{(elevate ? " (elevated)" : string.Empty)}");
         return true;
+    }
+
+    public static async Task<string?> PrepareAsync(UpdateInfo info, string appFolder, string work, IProgress<double>? progress, CancellationToken ct = default)
+    {
+        var sameRuntime = info.Runtime is not null && string.Equals(info.Runtime, InstalledRuntime(appFolder), StringComparison.Ordinal);
+        var changed = sameRuntime ? [] : ChangedComponents(info, appFolder);
+        var useZip = info.AppZipUrl is not null && (sameRuntime || changed is not null);
+        var url = useZip ? info.AppZipUrl : info.SetupUrl;
+        if (url is null) return null;
+
+        if (Directory.Exists(work)) Directory.Delete(work, recursive: true);
+        Directory.CreateDirectory(work);
+
+        string source;
+        if (useZip)
+        {
+            var downloads = new List<(string Url, string Path, string? Sha256)> { (url!, Path.Combine(work, "update.zip"), null) };
+            foreach (var part in changed ?? []) downloads.Add((part.Url, Path.Combine(work, $"rawr-{part.Name}.zip"), part.Sha256));
+            Log.Info($"Downloading update {info.Tag}: app{string.Concat((changed ?? []).Select(p => " + " + p.Name))}");
+
+            for (var i = 0; i < downloads.Count; i++)
+            {
+                var index = i;
+                var step = new Progress<double>(f => progress?.Report((index + f) / downloads.Count));
+                await DownloadAsync(downloads[i].Url, downloads[i].Path, step, ct);
+                if (downloads[i].Sha256 is { } expected && !string.Equals(await Sha256Async(downloads[i].Path, ct), expected, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidDataException($"{Path.GetFileName(downloads[i].Path)} is corrupted.");
+                }
+            }
+
+            var files = Path.Combine(work, "files");
+            await Task.Run(() =>
+            {
+                foreach (var download in downloads) ZipFile.ExtractToDirectory(download.Path, files, overwriteFiles: true);
+            }, ct);
+            if (!File.Exists(Path.Combine(files, "Rawr.exe"))) throw new InvalidDataException("The update doesn't contain Rawr.exe.");
+            if (changed is { Count: > 0 })
+            {
+                await File.WriteAllTextAsync(Path.Combine(files, "runtime.id"), info.Runtime, ct);
+                var installed = InstalledComponents(appFolder) ?? [];
+                foreach (var part in info.Components) installed[part.Name] = part.Id;
+                await File.WriteAllTextAsync(Path.Combine(files, "components.json"), JsonSerializer.Serialize(installed, new JsonSerializerOptions { WriteIndented = true }), ct);
+            }
+
+            source = files;
+        }
+        else
+        {
+            Log.Info($"Downloading update {info.Tag} (installer): {url}");
+            source = Path.Combine(work, "Rawr-Setup.exe");
+            await DownloadAsync(url, source, progress, ct);
+        }
+
+        return source;
     }
 
     private static async Task DownloadAsync(string url, string path, IProgress<double>? progress, CancellationToken ct)
@@ -211,13 +264,38 @@ public sealed class UpdateService
         Remove-Item $Work -Recurse -Force
         """;
 
-    private static string Quote(string value) => $"\"{value}\"";
+    private static List<UpdateComponent>? ChangedComponents(UpdateInfo info, string appFolder)
+    {
+        if (info.Components.Count == 0 || info.Runtime is null || InstalledComponents(appFolder) is not { } installed) return null;
+        return info.Components.Where(p => !installed.TryGetValue(p.Name, out var id) || id != p.Id).ToList();
+    }
 
-    private static string? InstalledRuntime()
+    private static Dictionary<string, string>? InstalledComponents(string appFolder)
     {
         try
         {
-            var file = Path.Combine(AppContext.BaseDirectory, "runtime.id");
+            var file = Path.Combine(appFolder, "components.json");
+            return File.Exists(file) ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(file)) : null;
+        }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private static async Task<string> Sha256Async(string path, CancellationToken ct)
+    {
+        await using var stream = File.OpenRead(path);
+        return Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(stream, ct));
+    }
+
+    private static string Quote(string value) => $"\"{value}\"";
+
+    private static string? InstalledRuntime(string appFolder)
+    {
+        try
+        {
+            var file = Path.Combine(appFolder, "runtime.id");
             return File.Exists(file) ? File.ReadAllText(file).Trim() : null;
         }
         catch (IOException)
