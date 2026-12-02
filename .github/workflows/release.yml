@@ -235,9 +235,14 @@ jobs:
           if (-not $p.WaitForExit(600000)) { throw 'Setup timed out' }
           Get-Content $log -Tail 15
           if ($p.ExitCode -ne 0) { throw "Setup exited with $($p.ExitCode)" }
-          Start-Sleep -Seconds 5
-          Get-Process Rawr -ErrorAction SilentlyContinue | Stop-Process -Force
           $app = Join-Path $env:ProgramFiles 'Kiisum!\Rawr'
+          Start-Sleep -Seconds 10
+          for ($i = 0; $i -lt 20; $i++) {
+              $running = Get-Process | Where-Object { $_.Path -like "$app\*" }
+              if (-not $running) { break }
+              $running | Stop-Process -Force -ErrorAction SilentlyContinue
+              Start-Sleep -Seconds 1
+          }
           foreach ($file in 'Rawr.exe', 'hostfxr.dll', 'obs.dll', 'libmpv-2.dll', 'ffmpeg\ffmpeg.exe', 'core\obs-browser', 'runtime.id') {
               if (-not (Test-Path (Join-Path $app $file))) { throw "Missing $file" }
           }
@@ -246,8 +251,10 @@ jobs:
           Write-Host "installed $installed files, expected $expected"
           if ($installed -lt $expected) { throw 'Some files were not installed' }
           if ((Get-Content (Join-Path $app 'runtime.id')) -ne (Get-Content artifacts/publish/runtime.id)) { throw 'Wrong runtime id' }
-          $u = Start-Process (Join-Path $app 'unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru
+          $ulog = Join-Path $env:RUNNER_TEMP 'uninstall.log'
+          $u = Start-Process (Join-Path $app 'unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$ulog`"" -PassThru
           if (-not $u.WaitForExit(300000)) { throw 'Uninstall timed out' }
+          if (Test-Path $ulog) { Get-Content $ulog -Tail 10 }
           if ($u.ExitCode -ne 0) { throw "Uninstall exited with $($u.ExitCode)" }
 
       - name: Publish release
