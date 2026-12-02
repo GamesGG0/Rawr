@@ -54,7 +54,7 @@ jobs:
         id: deps
         with:
           path: lib
-          key: deps-obs${{ env.OBS_VERSION }}-mpv${{ env.MPV_BUILD }}-ffmpeg${{ env.FFMPEG_VERSION }}-1
+          key: deps-obs${{ env.OBS_VERSION }}-mpv${{ env.MPV_BUILD }}-ffmpeg${{ env.FFMPEG_VERSION }}-2
 
       - name: Download dependencies
         if: steps.deps.outputs.cache-hit != 'true'
@@ -91,7 +91,7 @@ jobs:
               Copy-Item -Destination $dest
           Copy-Item (Join-Path $obs 'data\libobs') (Join-Path $dest 'data\libobs') -Recurse
 
-          $modules = 'win-capture', 'win-wasapi', 'obs-ffmpeg', 'obs-x264', 'obs-outputs', 'obs-filters', 'image-source', 'obs-browser'
+          $modules = 'win-capture', 'win-wasapi', 'obs-ffmpeg', 'obs-x264', 'obs-outputs', 'obs-filters', 'image-source', 'obs-browser', 'obs-nvenc', 'obs-qsv11'
           $keepLocales = '^(en-US|es|es-419)\.pak$'
           foreach ($module in $modules) {
               $src = Join-Path $obs "core\$module"
