@@ -231,7 +231,8 @@ jobs:
           $setup = Join-Path $env:RUNNER_TEMP 'Rawr-Setup.exe'
           Invoke-WebRequest "https://github.com/${{ github.repository }}/releases/download/v$version/Rawr-Setup-$version.exe" -OutFile $setup
           $log = Join-Path $env:RUNNER_TEMP 'setup.log'
-          $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/LOG=`"$log`"" -Wait -PassThru
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/LOG=`"$log`"" -PassThru
+          if (-not $p.WaitForExit(600000)) { throw 'Setup timed out' }
           Get-Content $log -Tail 15
           if ($p.ExitCode -ne 0) { throw "Setup exited with $($p.ExitCode)" }
           Start-Sleep -Seconds 5
@@ -245,7 +246,8 @@ jobs:
           Write-Host "installed $installed files, expected $expected"
           if ($installed -lt $expected) { throw 'Some files were not installed' }
           if ((Get-Content (Join-Path $app 'runtime.id')) -ne (Get-Content artifacts/publish/runtime.id)) { throw 'Wrong runtime id' }
-          $u = Start-Process (Join-Path $app 'unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+          $u = Start-Process (Join-Path $app 'unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru
+          if (-not $u.WaitForExit(300000)) { throw 'Uninstall timed out' }
           if ($u.ExitCode -ne 0) { throw "Uninstall exited with $($u.ExitCode)" }
 
       - name: Publish release

@@ -192,7 +192,8 @@ public sealed class UpdateService
         Start-Sleep -Milliseconds 800
         $exe = Join-Path $Target 'Rawr.exe'
         if (Test-Path $Source -PathType Leaf) {
-            $setup = Start-Process $Source -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/DIR=`"$Target`"" -Wait -PassThru
+            $setup = Start-Process $Source -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/DIR=`"$Target`"" -PassThru
+            $setup.WaitForExit()
             if ($setup.ExitCode -ne 0 -and (Test-Path $exe)) { Start-Process $exe }
         }
         else {
