@@ -102,6 +102,7 @@ public partial class App : Application
             foreach (var note in migrated) Log.Info(note);
             LegacyMigration.MigrateClipsFolder(Settings);
             Autostart.RemoveLegacy(Settings.StartWithWindows);
+            Autostart.Apply(Settings.StartWithWindows);
         }
         if (settingsPath is not null)
         {
@@ -454,7 +455,15 @@ public partial class App : Application
         _ = Recorder.ApplyAsync(Settings.Recorder);
         StartUpdateChecks();
         _ = Task.Delay(TimeSpan.FromSeconds(20)).ContinueWith(_ => Reporter?.SendPendingAsync(), TaskScheduler.Default);
-        if (Environment.GetCommandLineArgs().Contains("--updated"))
+        var previous = Settings.LastVersion;
+        var debugRun = Environment.GetCommandLineArgs().Any(a => a.StartsWith("--debug-", StringComparison.Ordinal));
+        if (!debugRun && previous != UpdateService.CurrentVersionText)
+        {
+            Settings.LastVersion = UpdateService.CurrentVersionText;
+            Settings.Save();
+        }
+
+        if (Environment.GetCommandLineArgs().Contains("--updated") || (!debugRun && previous is not null && previous != UpdateService.CurrentVersionText))
         {
             _tray?.Notify(Loc.T("update.done.title"), Loc.F("update.done.body", UpdateService.CurrentVersionText));
         }

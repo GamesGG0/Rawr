@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
@@ -94,7 +95,7 @@ public sealed class UpdateService
         var sameRuntime = info.Runtime is not null && string.Equals(info.Runtime, InstalledRuntime(), StringComparison.Ordinal);
         var useZip = sameRuntime && info.AppZipUrl is not null;
         var url = useZip ? info.AppZipUrl : info.SetupUrl;
-        if (url is null || !CanWrite(appFolder))
+        if (url is null)
         {
             OpenPage(info.PageUrl);
             return false;
@@ -125,22 +126,31 @@ public sealed class UpdateService
 
         var script = Path.Combine(work, "apply-update.ps1");
         await File.WriteAllTextAsync(script, ApplyScript, ct);
-        var start = new ProcessStartInfo("powershell.exe")
+        var elevate = useZip && !CanWrite(appFolder);
+        var arguments = string.Join(' ', new[]
         {
-            UseShellExecute = false,
+            "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", Quote(script),
+            "-ProcessId", Environment.ProcessId.ToString(), "-Source", Quote(source), "-Target", Quote(appFolder), "-Work", Quote(work),
+        });
+        var start = new ProcessStartInfo("powershell.exe", arguments)
+        {
+            UseShellExecute = elevate,
             CreateNoWindow = true,
+            WindowStyle = ProcessWindowStyle.Hidden,
+            Verb = elevate ? "runas" : string.Empty,
         };
-        foreach (var arg in new[]
-                 {
-                     "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", script,
-                     "-ProcessId", Environment.ProcessId.ToString(), "-Source", source, "-Target", appFolder, "-Work", work,
-                 })
+
+        try
         {
-            start.ArgumentList.Add(arg);
+            Process.Start(start);
+        }
+        catch (Win32Exception ex)
+        {
+            Log.Info($"Update {info.Tag} not applied: {ex.Message}");
+            return false;
         }
 
-        Process.Start(start);
-        Log.Info($"Update {info.Tag} ready; Rawr closes so it can be applied");
+        Log.Info($"Update {info.Tag} ready; Rawr closes so it can be applied{(elevate ? " (elevated)" : string.Empty)}");
         return true;
     }
 
@@ -179,8 +189,10 @@ public sealed class UpdateService
         $ErrorActionPreference = 'SilentlyContinue'
         Wait-Process -Id $ProcessId -Timeout 90
         Start-Sleep -Milliseconds 800
+        $exe = Join-Path $Target 'Rawr.exe'
         if (Test-Path $Source -PathType Leaf) {
-            Start-Process $Source -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/DIR=`"$Target`"" -Wait
+            $setup = Start-Process $Source -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/DIR=`"$Target`"" -Wait -PassThru
+            if ($setup.ExitCode -ne 0 -and (Test-Path $exe)) { Start-Process $exe }
         }
         else {
             $ok = $false
@@ -189,11 +201,15 @@ public sealed class UpdateService
                 $ok = $LASTEXITCODE -lt 8
                 if (-not $ok) { Start-Sleep -Seconds 2 }
             }
+            $principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+            if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Start-Process explorer.exe "`"$exe`"" }
+            else { Start-Process $exe -ArgumentList '--updated' }
         }
-        Start-Process (Join-Path $Target 'Rawr.exe') -ArgumentList '--updated'
         Start-Sleep -Seconds 2
         Remove-Item $Work -Recurse -Force
         """;
+
+    private static string Quote(string value) => $"\"{value}\"";
 
     private static string? InstalledRuntime()
     {
