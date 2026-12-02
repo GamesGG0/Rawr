@@ -24,6 +24,18 @@
             <TextBlock Text="This individual is gay" FontWeight="SemiBold" VerticalAlignment="Center" Margin="14,0,0,0"/>
         </StackPanel>
         <TextBlock Text="{l:T about.love}" Foreground="{DynamicResource AccentTextBrush}" Margin="0,10,0,0"/>
+        <Border Background="{DynamicResource SurfaceAltBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1"
+                CornerRadius="10" Padding="14,12" Margin="0,16,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{l:T about.kofi}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                <Button Grid.Column="1" Style="{StaticResource AccentButton}" Content="{l:T about.kofi.button}" Padding="14,7"
+                        Margin="12,0,0,0" VerticalAlignment="Center" Click="OnKofiClick"/>
+            </Grid>
+        </Border>
         <Button Style="{StaticResource AccentButton}" Content="{l:T common.close}" HorizontalAlignment="Right" Margin="0,18,0,0"
                 Padding="22,8" IsDefault="True" IsCancel="True" Click="OnCloseClick"/>
     </StackPanel>

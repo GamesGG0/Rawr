@@ -196,6 +196,15 @@ public partial class EditorView
                 if (App.Instance.OpenSettingsWindow is { } settingsWindow) CaptureWindow(settingsWindow, settingsShot);
             }
 
+            if (Get("--debug-about-screenshot") is { } aboutShot)
+            {
+                var about = new AboutWindow { Owner = Window.GetWindow(this) };
+                about.Show();
+                await Task.Delay(1200);
+                CaptureWindow(about, aboutShot);
+                about.Close();
+            }
+
             Log.Info($"DEBUG status: {_vm.StatusText ?? "(none)"} | overlay={_vm.Overlay} {_vm.OverlayTitle} {_vm.OverlayMessage} {_vm.OverlayDetails}");
         }
         catch (Exception ex)

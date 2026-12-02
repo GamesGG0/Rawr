@@ -20,5 +20,7 @@ public partial class AboutWindow : Window
         WindowTheme.Apply(this);
     }
 
+    private void OnKofiClick(object sender, RoutedEventArgs e) => Services.UpdateService.OpenPage("https://ko-fi.com/panconkisu");
+
     private void OnCloseClick(object sender, RoutedEventArgs e) => Close();
 }

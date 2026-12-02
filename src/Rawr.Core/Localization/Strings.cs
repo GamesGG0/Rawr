@@ -497,6 +497,8 @@ public static class Strings
         ["about.license"] = "Software libre bajo la licencia GPL-2.0.",
         ["about.credits"] = "Animación «w-where are all the c-codecs??» de Mauzymice.",
         ["about.love"] = "Hecho con cariño ^-^",
+        ["about.kofi"] = "¿Te gusta lo que codeo? Por favor considera donar! Te lo agradecería muchísimo :3",
+        ["about.kofi.button"] = "Donar en Ko-fi",
     };
 
     public static readonly IReadOnlyDictionary<string, string> English = new Dictionary<string, string>
@@ -994,5 +996,7 @@ public static class Strings
         ["about.license"] = "Free software under the GPL-2.0 license.",
         ["about.credits"] = "“w-where are all the c-codecs??” animation by Mauzymice.",
         ["about.love"] = "Made with love ^-^",
+        ["about.kofi"] = "Do you like what I code? Please consider donating! I'd appreciate it so much :3",
+        ["about.kofi.button"] = "Donate on Ko-fi",
     };
 }
