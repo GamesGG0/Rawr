@@ -96,7 +96,7 @@ You can also drag a video onto the window or open it with `Rawr.exe "path\to\cli
 
 ## Installation
 
-Download `Rawr-Setup-<version>.exe` from the [releases](https://github.com/PanConKisu/Rawr/releases) page and run it. It installs into `C:\Program Files\Kiisum!\Rawr` and includes everything Rawr needs: the .NET runtime, FFmpeg, libmpv and the OBS Studio 33.0.3 engine.
+Download `Rawr-Setup-<version>.exe` from the [releases](https://github.com/PanConKisu/Rawr/releases) page and run it. It is a small installer that downloads the rest of Rawr while installing: the .NET runtime, the OBS Studio 33.0.3 engine, Chromium for web layers, FFmpeg and libmpv. To install without an internet connection, use `Rawr-Offline-Setup-<version>.exe`, which already contains everything. Rawr is installed into `C:\Program Files\Kiisum!\Rawr`.
 
 Requires Windows 10 (2004) or Windows 11, x64.
 
@@ -118,7 +118,7 @@ git tag -a v0.9.0 -m "What changed"
 git push origin v0.9.0
 ```
 
-The workflow downloads the dependencies, runs the tests and publishes the installer `Rawr-Setup-<version>.exe`, plus `Rawr-<version>-update.zip` and `rawr-release.json`, which the in-app updater uses.
+The workflow downloads the dependencies, runs the tests and publishes `Rawr-Setup-<version>.exe` (online installer), `Rawr-Offline-Setup-<version>.exe`, the component packages the online installer downloads, and `Rawr-<version>-update.zip` with `rawr-release.json` for the in-app updater. The online installer is installed silently on the runner and checked before the release is marked as the latest.
 
 ## How it's built
 

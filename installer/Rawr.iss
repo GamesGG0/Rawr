@@ -1,8 +1,11 @@
-#ifndef AppVersion
+﻿#ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\artifacts\publish"
+#endif
+#ifndef OutputName
+  #define OutputName "Rawr-Offline-Setup-" + AppVersion
 #endif
 
 [Setup]
@@ -18,7 +21,7 @@ DisableProgramGroupPage=yes
 DisableDirPage=auto
 PrivilegesRequired=admin
 OutputDir=..\artifacts
-OutputBaseFilename=Rawr-Setup-{#AppVersion}
+OutputBaseFilename={#OutputName}
 SetupIconFile=..\src\Rawr\Assets\rawr.ico
 UninstallDisplayIcon={app}\Rawr.exe
 UninstallDisplayName=Rawr
@@ -37,6 +40,28 @@ LanguageDetectionMethod=none
 [Languages]
 Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
+
+[CustomMessages]
+en.LoadingTitle=Getting things ready
+es.LoadingTitle=Preparando todo
+en.LoadingText=Heya! I'm just grabbing a few things before we can start the installation :3
+es.LoadingText=¡Heya! Estoy trayendo unas cositas antes de empezar con la instalación :3
+en.PartDotnet=.NET runtime
+es.PartDotnet=Entorno .NET
+en.PartObs=Recording engine (OBS)
+es.PartObs=Motor de grabación (OBS)
+en.PartChromium=Web layers (Chromium)
+es.PartChromium=Capas web (Chromium)
+en.PartFfmpeg=FFmpeg
+es.PartFfmpeg=FFmpeg
+en.PartLibmpv=Video preview (libmpv)
+es.PartLibmpv=Vista previa de video (libmpv)
+en.Unpacking=Unpacking %1...
+es.Unpacking=Descomprimiendo %1...
+en.DownloadFailed=Could not download %1.%n%n%2%n%nCheck your internet connection, or install Rawr with Rawr-Offline-Setup from the releases page.
+es.DownloadFailed=No se pudo descargar %1.%n%n%2%n%nRevisa tu conexión a internet, o instala Rawr con Rawr-Offline-Setup desde la página de releases.
+en.UnpackFailed=Could not unpack %1 (error %2).
+es.UnpackFailed=No se pudo descomprimir %1 (error %2).
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
@@ -60,10 +85,138 @@ const
   UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{7C2B4E1A-5F3D-4B8E-9A61-2D0C8E4F7B35}_is1';
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
 
+#ifdef Online
+const
+  BaseUrl = 'https://github.com/PanConKisu/Rawr/releases/download/v{#AppVersion}/';
+  PartCount = 5;
+
+var
+  DownloadPage: TDownloadWizardPage;
+  Downloaded: Boolean;
+
+function PartFile(Index: Integer): String;
+begin
+  case Index of
+    0: Result := 'rawr-dotnet.zip';
+    1: Result := 'rawr-obs.zip';
+    2: Result := 'rawr-chromium.zip';
+    3: Result := 'rawr-ffmpeg.zip';
+  else
+    Result := 'rawr-libmpv.zip';
+  end;
+end;
+
+function PartHash(Index: Integer): String;
+begin
+  case Index of
+    0: Result := '{#HashDotnet}';
+    1: Result := '{#HashObs}';
+    2: Result := '{#HashChromium}';
+    3: Result := '{#HashFfmpeg}';
+  else
+    Result := '{#HashLibmpv}';
+  end;
+end;
+
+function PartName(Index: Integer): String;
+begin
+  case Index of
+    0: Result := CustomMessage('PartDotnet');
+    1: Result := CustomMessage('PartObs');
+    2: Result := CustomMessage('PartChromium');
+    3: Result := CustomMessage('PartFfmpeg');
+  else
+    Result := CustomMessage('PartLibmpv');
+  end;
+end;
+
+function PartNameOf(const FileName: String): String;
+var
+  I: Integer;
+begin
+  Result := FileName;
+  for I := 0 to PartCount - 1 do
+    if CompareText(ExtractFileName(FileName), PartFile(I)) = 0 then
+      Result := PartName(I);
+end;
+
+function OnDownloadProgress(const Url, FileName: String; const Progress, ProgressMax: Int64): Boolean;
+begin
+  if DownloadPage <> nil then
+  begin
+    DownloadPage.SetText(CustomMessage('LoadingText'), PartNameOf(FileName));
+    DownloadPage.SetProgress(Progress, ProgressMax);
+  end;
+  Result := True;
+end;
+
+function DownloadParts: String;
+var
+  I: Integer;
+begin
+  Result := '';
+  if Downloaded then exit;
+  for I := 0 to PartCount - 1 do
+  begin
+    try
+      DownloadTemporaryFile(BaseUrl + PartFile(I), PartFile(I), PartHash(I), @OnDownloadProgress);
+    except
+      Result := FmtMessage(CustomMessage('DownloadFailed'), [PartName(I), GetExceptionMessage]);
+      exit;
+    end;
+  end;
+  Downloaded := True;
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  Error: String;
+begin
+  Result := True;
+  if CurPageID <> wpReady then exit;
+  DownloadPage.Show;
+  try
+    DownloadPage.SetText(CustomMessage('LoadingText'), '');
+    Error := DownloadParts;
+  finally
+    DownloadPage.Hide;
+  end;
+  if Error <> '' then
+  begin
+    SuppressibleMsgBox(Error, mbCriticalError, MB_OK, IDOK);
+    Result := False;
+  end;
+end;
+
+procedure UnpackParts;
+var
+  I, Code: Integer;
+  Zip: String;
+begin
+  for I := 0 to PartCount - 1 do
+  begin
+    Zip := ExpandConstant('{tmp}\') + PartFile(I);
+    WizardForm.StatusLabel.Caption := FmtMessage(CustomMessage('Unpacking'), [PartName(I)]);
+    WizardForm.Refresh;
+    ForceDirectories(ExpandConstant('{app}'));
+    if not Exec(ExpandConstant('{sys}\tar.exe'), '-xf "' + Zip + '" -C "' + ExpandConstant('{app}') + '"', '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
+      RaiseException(FmtMessage(CustomMessage('UnpackFailed'), [PartName(I), IntToStr(Code)]));
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssInstall then UnpackParts;
+end;
+#endif
+
 procedure InitializeWizard;
 begin
   if CompareText(RemoveBackslashUnlessRoot(WizardForm.DirEdit.Text), ExpandConstant('{localappdata}\Programs\Rawr')) = 0 then
     WizardForm.DirEdit.Text := ExpandConstant('{autopf}\Kiisum!\Rawr');
+#ifdef Online
+  DownloadPage := CreateDownloadPage(CustomMessage('LoadingTitle'), CustomMessage('LoadingText'), @OnDownloadProgress);
+#endif
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -72,6 +225,10 @@ var
   Code: Integer;
 begin
   Result := '';
+#ifdef Online
+  Result := DownloadParts;
+  if Result <> '' then exit;
+#endif
   if RegQueryStringValue(HKCU, UninstallKey, 'UninstallString', Uninstaller) then
     Exec(RemoveQuotes(Uninstaller), '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE, ewWaitUntilTerminated, Code);
 end;

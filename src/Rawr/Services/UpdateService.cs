@@ -60,12 +60,13 @@ public sealed class UpdateService
             var tag = root.GetProperty("tag_name").GetString() ?? string.Empty;
             if (!TryParseVersion(tag, out var version) || version <= CurrentVersion) return Available = null;
 
-            string? appZip = null, setup = null, manifest = null;
+            string? appZip = null, setup = null, offline = null, manifest = null;
             foreach (var asset in root.GetProperty("assets").EnumerateArray())
             {
                 var name = asset.GetProperty("name").GetString() ?? string.Empty;
                 var url = asset.GetProperty("browser_download_url").GetString();
                 if (name.EndsWith("-update.zip", StringComparison.OrdinalIgnoreCase)) appZip = url;
+                else if (name.StartsWith("Rawr-Offline-Setup", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) offline = url;
                 else if (name.StartsWith("Rawr-Setup", StringComparison.OrdinalIgnoreCase) && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) setup = url;
                 else if (name.Equals("rawr-release.json", StringComparison.OrdinalIgnoreCase)) manifest = url;
             }
@@ -78,7 +79,7 @@ public sealed class UpdateService
             }
 
             var info = new UpdateInfo(version, tag, root.GetProperty("html_url").GetString() ?? $"https://github.com/{Repository}/releases",
-                appZip, setup, runtime, root.TryGetProperty("body", out var body) ? body.GetString() ?? string.Empty : string.Empty);
+                appZip, offline ?? setup, runtime, root.TryGetProperty("body", out var body) ? body.GetString() ?? string.Empty : string.Empty);
             Log.Info($"Update available: {CurrentVersionText} -> {version.ToString(3)}");
             return Available = info;
         }

@@ -15,6 +15,10 @@ on:
         description: Create as draft
         type: boolean
         default: false
+      dry_run:
+        description: Test the installers and delete the release afterwards
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -134,34 +138,66 @@ jobs:
           }
 
           $entries = [Collections.Generic.List[string]]::new()
+          $parts = @{ dotnet = @(); obs = @(); chromium = @(); ffmpeg = @(); libmpv = @() }
+          $chromiumRoot = 'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Widgets.dll', 'obs-frontend-api.dll'
           Get-ChildItem $publish -Recurse -File | ForEach-Object {
               $relative = $_.FullName.Substring($publish.Length + 1)
-              if (-not $app.Contains($relative)) { $entries.Add(('{0}|{1}' -f $relative.ToLowerInvariant(), $_.Length)) }
+              if ($app.Contains($relative)) { return }
+              $entries.Add(('{0}|{1}' -f $relative.ToLowerInvariant(), $_.Length))
+              $part = if ($relative -like 'ffmpeg\*') { 'ffmpeg' }
+                  elseif ($relative -eq 'libmpv-2.dll') { 'libmpv' }
+                  elseif ($relative -like 'core\obs-browser\*' -or $chromiumRoot -contains $relative) { 'chromium' }
+                  elseif ($engine.Contains($relative)) { 'obs' }
+                  else { 'dotnet' }
+              $parts[$part] += $relative
           }
           $entries.Sort([StringComparer]::Ordinal)
           $hash = [System.Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes(($entries -join "`n")))
           $runtime = 'rt-' + ([Convert]::ToHexString($hash)).Substring(0, 12).ToLowerInvariant()
           Set-Content (Join-Path $publish 'runtime.id') $runtime -NoNewline -Encoding ascii
 
-          $updateDir = Join-Path $artifacts 'update'
-          foreach ($relative in $app) {
-              $target = Join-Path $updateDir $relative
-              New-Item -ItemType Directory -Force (Split-Path $target) | Out-Null
-              Copy-Item (Join-Path $publish $relative) $target
+          function Copy-Files($files, $target) {
+              foreach ($relative in $files) {
+                  $out = Join-Path $target $relative
+                  New-Item -ItemType Directory -Force (Split-Path $out) | Out-Null
+                  Copy-Item (Join-Path $publish $relative) $out
+              }
           }
+
           Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $updateDir = Join-Path $artifacts 'update'
+          Copy-Files $app $updateDir
           $zip = Join-Path $artifacts "Rawr-$version-update.zip"
           [IO.Compression.ZipFile]::CreateFromDirectory($updateDir, $zip, [IO.Compression.CompressionLevel]::Optimal, $false)
+
+          $online = Join-Path $artifacts 'online'
+          Copy-Files (@($app) + 'runtime.id') $online
+
+          foreach ($name in $parts.Keys) {
+              $dir = Join-Path $artifacts "parts\$name"
+              Copy-Files $parts[$name] $dir
+              $partZip = Join-Path $artifacts "rawr-$name.zip"
+              [IO.Compression.ZipFile]::CreateFromDirectory($dir, $partZip, [IO.Compression.CompressionLevel]::Optimal, $false)
+              $sha = (Get-FileHash $partZip -Algorithm SHA256).Hash.ToLowerInvariant()
+              "HASH_$($name.ToUpperInvariant())=$sha" >> $env:GITHUB_ENV
+              Write-Host ("{0}: {1} files, {2:N1} MB" -f $name, $parts[$name].Count, ((Get-Item $partZip).Length / 1MB))
+          }
 
           @{ version = $version; runtime = $runtime } | ConvertTo-Json | Set-Content (Join-Path $artifacts 'rawr-release.json') -Encoding utf8
           Write-Host ("runtime {0}, update {1:N1} MB, {2} app files, {3} engine files" -f $runtime, ((Get-Item $zip).Length / 1MB), $app.Count, $entries.Count)
 
-      - name: Installer
+      - name: Installers
         run: |
           $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
-          & $iscc /Q "/DAppVersion=${{ steps.version.outputs.version }}" installer\Rawr.iss
-          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed' }
+          $version = '${{ steps.version.outputs.version }}'
+          & $iscc /Q "/DAppVersion=$version" installer\Rawr.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Offline installer failed' }
+          & $iscc /Q "/DAppVersion=$version" /DOnline "/DSourceDir=..\artifacts\online" "/DOutputName=Rawr-Setup-$version" `
+              "/DHashDotnet=$env:HASH_DOTNET" "/DHashObs=$env:HASH_OBS" "/DHashChromium=$env:HASH_CHROMIUM" "/DHashFfmpeg=$env:HASH_FFMPEG" "/DHashLibmpv=$env:HASH_LIBMPV" `
+              installer\Rawr.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Online installer failed' }
+          Get-Item artifacts/*.exe | ForEach-Object { Write-Host ("{0}: {1:N1} MB" -f $_.Name, ($_.Length / 1MB)) }
 
       - name: Create release
         env:
@@ -172,14 +208,54 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $version = '${{ steps.version.outputs.version }}'
           $tag = "v$version"
-          $files = "artifacts/Rawr-Setup-$version.exe", "artifacts/Rawr-$version-update.zip", 'artifacts/rawr-release.json'
+          $files = @("artifacts/Rawr-Setup-$version.exe", "artifacts/Rawr-Offline-Setup-$version.exe", "artifacts/Rawr-$version-update.zip", 'artifacts/rawr-release.json') +
+              (Get-Item artifacts/rawr-*.zip | ForEach-Object { $_.FullName })
           $releaseArgs = @('release', 'create', $tag) + $files + @('--title', "Rawr $version")
           if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
               $releaseArgs += @('--target', $env:GITHUB_SHA)
               if ($env:NOTES) { $releaseArgs += @('--notes', $env:NOTES) } else { $releaseArgs += '--generate-notes' }
-              if ($env:DRAFT -eq 'true') { $releaseArgs += '--draft' }
           }
           elseif ((git cat-file -t $tag) -eq 'tag') { $releaseArgs += '--notes-from-tag' }
           else { $releaseArgs += '--generate-notes' }
+          if ($env:DRAFT -eq 'true') { $releaseArgs += '--draft' } else { $releaseArgs += '--prerelease' }
           gh @releaseArgs
           if ($LASTEXITCODE -ne 0) { throw 'gh release create failed' }
+
+      - name: Test online installer
+        if: inputs.draft != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = '${{ steps.version.outputs.version }}'
+          $setup = Join-Path $env:RUNNER_TEMP 'Rawr-Setup.exe'
+          Invoke-WebRequest "https://github.com/${{ github.repository }}/releases/download/v$version/Rawr-Setup-$version.exe" -OutFile $setup
+          $log = Join-Path $env:RUNNER_TEMP 'setup.log'
+          $p = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-', "/LOG=`"$log`"" -Wait -PassThru
+          Get-Content $log -Tail 15
+          if ($p.ExitCode -ne 0) { throw "Setup exited with $($p.ExitCode)" }
+          Start-Sleep -Seconds 5
+          Get-Process Rawr -ErrorAction SilentlyContinue | Stop-Process -Force
+          $app = Join-Path $env:ProgramFiles 'Kiisum!\Rawr'
+          foreach ($file in 'Rawr.exe', 'hostfxr.dll', 'obs.dll', 'libmpv-2.dll', 'ffmpeg\ffmpeg.exe', 'core\obs-browser', 'runtime.id') {
+              if (-not (Test-Path (Join-Path $app $file))) { throw "Missing $file" }
+          }
+          $expected = (Get-ChildItem artifacts/publish -Recurse -File).Count
+          $installed = (Get-ChildItem $app -Recurse -File | Where-Object { $_.Name -notlike 'unins*' }).Count
+          Write-Host "installed $installed files, expected $expected"
+          if ($installed -lt $expected) { throw 'Some files were not installed' }
+          if ((Get-Content (Join-Path $app 'runtime.id')) -ne (Get-Content artifacts/publish/runtime.id)) { throw 'Wrong runtime id' }
+          $u = Start-Process (Join-Path $app 'unins000.exe') -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait -PassThru
+          if ($u.ExitCode -ne 0) { throw "Uninstall exited with $($u.ExitCode)" }
+
+      - name: Publish release
+        if: inputs.draft != true && inputs.dry_run != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "v${{ steps.version.outputs.version }}" --prerelease=false --latest
+
+      - name: Remove test release
+        if: always() && inputs.dry_run == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete "v${{ steps.version.outputs.version }}" --yes --cleanup-tag
