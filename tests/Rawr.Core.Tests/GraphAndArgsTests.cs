@@ -99,7 +99,7 @@ public class FfmpegArgsBuilderTests
         var args = FfmpegArgsBuilder.Build(Request(AudioExportMode.MixPlusSeparateTracks));
         var maps = args.Where((a, i) => i > 0 && args[i - 1] == "-map").ToList();
         Assert.Equal(new[] { "0:v:0", "[aout]", "[s0]", "[s1]" }, maps);
-        Assert.Contains("title=Mezcla", args);
+        Assert.Contains("title=Mix", args);
         Assert.Contains("title=T2", args);
     }
 
@@ -242,10 +242,10 @@ public class OutputPathsTests
         {
             var source = Path.Combine(dir, "clip.mkv");
             var first = OutputPaths.NewCopyPath(source);
-            Assert.Equal(Path.Combine(dir, "clip (editado).mkv"), first);
+            Assert.Equal(Path.Combine(dir, "clip (edited).mkv"), first);
 
             File.WriteAllText(first, "x");
-            Assert.Equal(Path.Combine(dir, "clip (editado 2).mkv"), OutputPaths.NewCopyPath(source));
+            Assert.Equal(Path.Combine(dir, "clip (edited 2).mkv"), OutputPaths.NewCopyPath(source));
         }
         finally
         {

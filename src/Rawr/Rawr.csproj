@@ -20,6 +20,7 @@
   <ItemGroup>
     <Resource Include="Assets\mauzymice.gif" />
     <Resource Include="Assets\star.png" />
+    <Resource Include="Assets\nova.png" />
   </ItemGroup>
 
   <ItemGroup>

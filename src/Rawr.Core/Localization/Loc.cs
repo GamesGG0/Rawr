@@ -11,7 +11,7 @@ public enum AppLanguage
 
 public sealed class Loc : INotifyPropertyChanged
 {
-    private IReadOnlyDictionary<string, string> _strings = Strings.Spanish;
+    private IReadOnlyDictionary<string, string> _strings = Strings.English;
 
     private Loc()
     {
@@ -23,18 +23,15 @@ public sealed class Loc : INotifyPropertyChanged
 
     public event Action? LanguageChanged;
 
-    public AppLanguage Language { get; private set; } = AppLanguage.Spanish;
+    public AppLanguage Language { get; private set; } = AppLanguage.English;
 
-    public CultureInfo Culture { get; private set; } = CultureInfo.GetCultureInfo("es-ES");
+    public CultureInfo Culture { get; private set; } = CultureInfo.GetCultureInfo("en-US");
 
     public string this[string key] => Lookup(key);
 
     public static string T(string key) => Instance.Lookup(key);
 
     public static string F(string key, params object?[] args) => string.Format(Instance.Culture, Instance.Lookup(key), args);
-
-    public static AppLanguage SystemLanguage() =>
-        CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "es" ? AppLanguage.Spanish : AppLanguage.English;
 
     public void SetLanguage(AppLanguage language)
     {

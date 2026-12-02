@@ -106,7 +106,7 @@ public partial class App : Application
             ClipLibrary.ThumbnailDirectory = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(settingsPath))!, "thumbs");
         }
 
-        Loc.Instance.SetLanguage(Settings.Language ?? Loc.SystemLanguage());
+        Loc.Instance.SetLanguage(Settings.Language ?? AppLanguage.English);
         ApplyDebugAppearance(args);
         ThemeManager.Apply(Settings.Theme, Settings.Accent);
         ThemeManager.Changed += UpdateAppIcon;

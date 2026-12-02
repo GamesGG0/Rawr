@@ -80,7 +80,7 @@ public sealed partial class ExportIntegrationTests(ClipFixture fixture) : IClass
         var output = await ExportAsync("separate.mkv", AudioExportMode.MixPlusSeparateTracks, VideoExportMode.Precise,
             [new(0, true, 1, "Juego"), new(1, true, 0.5, "Micro"), new(2, false, 1, "Pista 3")]);
 
-        Assert.Equal(new string?[] { "Mezcla", "Juego", "Micro" }, output.AudioTracks.Select(t => t.Title));
+        Assert.Equal(new string?[] { "Mix", "Juego", "Micro" }, output.AudioTracks.Select(t => t.Title));
     }
 
     [Fact]
