@@ -519,9 +519,12 @@ public partial class App : Application
     public async Task InstallUpdateAsync()
     {
         if (_installingUpdate || Updates.Available is not { } update) return;
-        var answer = MessageBox.Show(_shell is { IsVisible: true } ? _shell : null!,
-            Loc.F("update.confirm", update.Version.ToString(3), UpdateService.CurrentVersionText), "Rawr",
-            MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Yes);
+        var text = Loc.F("update.confirm", update.Version.ToString(3), UpdateService.CurrentVersionText);
+        var owner = Windows.OfType<Window>().FirstOrDefault(w => w.IsActive && w.IsVisible)
+                    ?? (_shell is { IsVisible: true } ? _shell : null);
+        var answer = owner is null
+            ? MessageBox.Show(text, "Rawr", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Yes)
+            : MessageBox.Show(owner, text, "Rawr", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Yes);
         if (answer == MessageBoxResult.No)
         {
             Settings.SkippedVersion = update.Version.ToString(3);
