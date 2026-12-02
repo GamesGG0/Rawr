@@ -209,7 +209,7 @@ jobs:
           $version = '${{ steps.version.outputs.version }}'
           $tag = "v$version"
           $files = @("artifacts/Rawr-Setup-$version.exe", "artifacts/Rawr-Offline-Setup-$version.exe", "artifacts/Rawr-$version-update.zip", 'artifacts/rawr-release.json') +
-              (Get-Item artifacts/rawr-*.zip | ForEach-Object { $_.FullName })
+              ('dotnet', 'obs', 'chromium', 'ffmpeg', 'libmpv' | ForEach-Object { "artifacts/rawr-$_.zip" })
           $releaseArgs = @('release', 'create', $tag) + $files + @('--title', "Rawr $version")
           if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
               $releaseArgs += @('--target', $env:GITHUB_SHA)
@@ -258,4 +258,6 @@ jobs:
         if: always() && inputs.dry_run == true
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release delete "v${{ steps.version.outputs.version }}" --yes --cleanup-tag
+        run: |
+          gh release delete "v${{ steps.version.outputs.version }}" --yes --cleanup-tag
+          exit 0
