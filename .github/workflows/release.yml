@@ -136,7 +136,7 @@ jobs:
           $entries = [Collections.Generic.List[string]]::new()
           Get-ChildItem $publish -Recurse -File | ForEach-Object {
               $relative = $_.FullName.Substring($publish.Length + 1)
-              if (-not $app.Contains($relative)) { $entries.Add('{0}|{1}' -f $relative.ToLowerInvariant(), $_.Length) }
+              if (-not $app.Contains($relative)) { $entries.Add(('{0}|{1}' -f $relative.ToLowerInvariant(), $_.Length)) }
           }
           $entries.Sort([StringComparer]::Ordinal)
           $hash = [System.Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes(($entries -join "`n")))
