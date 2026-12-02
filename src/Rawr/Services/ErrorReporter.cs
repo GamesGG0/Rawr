@@ -28,7 +28,7 @@ public sealed partial class ErrorReporter
     public ErrorReporter(Func<bool> enabled)
     {
         _enabled = enabled;
-        _folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Rawr", "reports");
+        _folder = Path.Combine(Core.AppPaths.Local, "reports");
         _dsn = Dsn.Parse(Assembly.GetEntryAssembly()?.GetCustomAttributes<AssemblyMetadataAttribute>()
             .FirstOrDefault(a => a.Key == "ErrorReportDsn")?.Value);
         Log.Errored += (message, ex) => Report(message, ex, fatal: false);

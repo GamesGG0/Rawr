@@ -18,8 +18,7 @@ public enum ClipSound
 
 public sealed class SoundService
 {
-    private static readonly string SoundDirectory = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Rawr", "sounds");
+    private static readonly string SoundDirectory = Path.Combine(Core.AppPaths.Local, "sounds");
 
     private static readonly string ConvertedDirectory = Path.Combine(SoundDirectory, "converted");
 

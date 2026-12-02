@@ -10,15 +10,78 @@ public static class LegacyMigration
     public static IReadOnlyList<string> MoveAppData()
     {
         var notes = new List<string>();
-        foreach (var root in new[] { Environment.SpecialFolder.ApplicationData, Environment.SpecialFolder.LocalApplicationData })
+        foreach (var (root, target) in new[]
+                 {
+                     (Environment.SpecialFolder.ApplicationData, AppPaths.Roaming),
+                     (Environment.SpecialFolder.LocalApplicationData, AppPaths.Local),
+                 })
         {
             var parent = Environment.GetFolderPath(root);
-            if (MoveFolder(Path.Combine(parent, OldName), Path.Combine(parent, NewName)) is { } note) notes.Add(note);
+            foreach (var name in new[] { NewName, OldName })
+            {
+                if (MergeFolder(Path.Combine(parent, name), target) is { } note) notes.Add(note);
+            }
         }
 
-        var logs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), NewName, "logs");
+        var logs = Path.Combine(AppPaths.Local, "logs");
         TryMoveFile(Path.Combine(logs, "meowclipper.log"), Path.Combine(logs, "rawr.log"));
         return notes;
+    }
+
+    public static string? MergeFolder(string from, string to)
+    {
+        if (!Directory.Exists(from)) return null;
+        try
+        {
+            if (!Directory.Exists(to))
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                Directory.Move(from, to);
+                return $"Moved {from} -> {to}";
+            }
+
+            MoveContents(from, to);
+            if (!Directory.EnumerateFileSystemEntries(from).Any()) Directory.Delete(from);
+            return $"Merged {from} -> {to}";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return $"Could not move {from}: {ex.Message}";
+        }
+    }
+
+    private static void MoveContents(string from, string to)
+    {
+        Directory.CreateDirectory(to);
+        foreach (var file in Directory.GetFiles(from))
+        {
+            TryMoveFile(file, Path.Combine(to, Path.GetFileName(file)));
+        }
+
+        foreach (var dir in Directory.GetDirectories(from))
+        {
+            var target = Path.Combine(to, Path.GetFileName(dir));
+            if (!Directory.Exists(target))
+            {
+                try
+                {
+                    Directory.Move(dir, target);
+                    continue;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                }
+            }
+
+            MoveContents(dir, target);
+            try
+            {
+                if (!Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+            }
+        }
     }
 
     public static void MigrateClipsFolder(AppSettings settings)

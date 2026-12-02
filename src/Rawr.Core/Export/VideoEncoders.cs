@@ -72,8 +72,7 @@ public static class EncoderDetector
         SvtAv1,
     ];
 
-    public static string CachePath { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Rawr", "encoders.json");
+    public static string CachePath { get; } = Path.Combine(AppPaths.Local, "encoders.json");
 
     public static async Task<IReadOnlyList<VideoEncoder>> DetectAsync(
         string ffmpegPath, bool useCache = true, CancellationToken ct = default)

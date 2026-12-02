@@ -7,7 +7,9 @@ namespace Rawr.Services;
 
 public sealed class SingleInstance : IDisposable
 {
-    private static readonly string Name = $"Rawr-{Environment.UserName}";
+    private const string MutexName = "Kiisum.Rawr";
+
+    private static readonly string Name = $"Kiisum.Rawr-{Environment.UserName}";
     private readonly Mutex _mutex;
     private readonly CancellationTokenSource _cts = new();
 
@@ -20,7 +22,7 @@ public sealed class SingleInstance : IDisposable
 
     public static SingleInstance? TryAcquire(string[] args)
     {
-        var mutex = new Mutex(initiallyOwned: true, $@"Local\{Name}", out var createdNew);
+        var mutex = new Mutex(initiallyOwned: true, $@"Local\{MutexName}", out var createdNew);
         if (createdNew) return new SingleInstance(mutex);
 
         mutex.Dispose();

@@ -352,7 +352,7 @@ public sealed partial class ReplayRecorder : IDisposable
             _obs = Obs.Initialize(config => config
                 .WithDataPath(Path.Combine(runtime, "data", "libobs"))
                 .WithModulePath(Path.Combine(runtime, "core", "%module%"), Path.Combine(runtime, "core", "%module%", "data"))
-                .WithModuleConfigPath(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Rawr", "obs-plugins"))
+                .WithModuleConfigPath(Path.Combine(Core.AppPaths.Local, "obs-plugins"))
                 .ExcludeModule("frontend-tools")
                 .ExcludeModule("obs-websocket")
                 .WithLogging((level, message) =>

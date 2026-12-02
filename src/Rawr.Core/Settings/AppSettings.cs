@@ -54,8 +54,7 @@ public sealed class AppSettings
 
     public Streak.StreakData Streak { get; set; } = new();
 
-    public static string DefaultPath { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Rawr", "settings.json");
+    public static string DefaultPath { get; } = Path.Combine(AppPaths.Roaming, "settings.json");
 
     [JsonIgnore]
     public string? FilePath { get; private set; }

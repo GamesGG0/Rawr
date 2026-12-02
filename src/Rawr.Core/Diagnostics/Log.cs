@@ -7,8 +7,7 @@ public static class Log
     private const long MaxBytes = 2 * 1024 * 1024;
     private static readonly object Gate = new();
 
-    public static string LogDirectory { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Rawr", "logs");
+    public static string LogDirectory { get; } = Path.Combine(AppPaths.Local, "logs");
 
     public static string LogFile => Path.Combine(LogDirectory, "rawr.log");
 

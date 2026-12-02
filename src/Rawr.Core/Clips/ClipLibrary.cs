@@ -18,8 +18,7 @@ public static class ClipLibrary
         ".mp4", ".mkv", ".mov", ".m4v",
     };
 
-    public static string DefaultThumbnailDirectory { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Rawr", "thumbs");
+    public static string DefaultThumbnailDirectory { get; } = Path.Combine(AppPaths.Local, "thumbs");
 
     public static string ThumbnailDirectory { get; set; } = DefaultThumbnailDirectory;
 

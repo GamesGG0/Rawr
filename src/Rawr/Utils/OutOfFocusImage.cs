@@ -37,7 +37,7 @@ public static class OutOfFocusImage
         RenderOptions.SetBitmapScalingMode(visual, BitmapScalingMode.HighQuality);
         bitmap.Render(visual);
 
-        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Rawr");
+        var folder = Core.AppPaths.Local;
         Directory.CreateDirectory(folder);
         var path = Path.Combine(folder, $"out-of-focus-{_flip++ % 2}.png");
         var encoder = new PngBitmapEncoder();

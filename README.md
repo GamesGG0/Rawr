@@ -33,7 +33,7 @@ A small card in the top-left corner that never steals focus and, by default, **s
 ## Updates and error reports
 
 - **Updates** from GitHub releases: a minute after Rawr starts and every 6 hours (can be turned off in Settings, or use "Check now"). When a new version is out, **Update to X** appears in the top right along with a tray notification: Rawr downloads it, closes, applies it and starts again. If the bundled engine didn't change, only a ~1 MB package with Rawr's own files is downloaded; otherwise the installer runs silently. Answering "No" skips that version.
-- **Anonymous error reports** (can be turned off in Settings): when something fails, Rawr records what failed and where (error type, call stack with source file names, Rawr, Windows and .NET versions, the graphics card and the latest warnings from the log). Before saving it, the user name, PC name, paths inside the user's folder, e-mail addresses and clip/image names are removed. Every report is kept in `%LOCALAPPDATA%\Rawr\reports` (*See the reports* in Settings), so you can check exactly what is sent.
+- **Anonymous error reports** (can be turned off in Settings): when something fails, Rawr records what failed and where (error type, call stack with source file names, Rawr, Windows and .NET versions, the graphics card and the latest warnings from the log). Before saving it, the user name, PC name, paths inside the user's folder, e-mail addresses and clip/image names are removed. Every report is kept in `%LOCALAPPDATA%\Kiisum!\Rawr\reports` (*See the reports* in Settings), so you can check exactly what is sent.
 - Reports go to a Sentry-compatible service (sentry.io or a self-hosted GlitchTip) when `RawrErrorReportDsn` in `Directory.Build.props` holds a DSN; when it is empty, they are only kept on the PC. The same error in one session produces a single report, with at most 10 per session.
 
 ## Timelapses
@@ -49,7 +49,7 @@ A small card in the top-left corner that never steals focus and, by default, **s
 - On a **live preview** of what is being recorded: drag to move (snaps to the center and the edges; `Alt` disables snapping), corners to resize (`Shift`: free), the circle to rotate (`Shift`: 15° steps), arrow keys to nudge by 1 px.
 - Per layer: position, size, rotation, opacity, flip, center, *Fill the screen* (frames), show/hide, lock, order, duplicate. Undo/redo (`Ctrl+Z`/`Ctrl+Y`).
 - **Rich text**: color, bold, italic and underline **per segment** (select part of the text and change its style), font, size, alignment, outline, shadow and background box. Rawr draws it with WPF into a transparent PNG at the canvas's real size.
-- Changes reach the recording instantly, without restarting it. Layers are saved in `%APPDATA%\Rawr\scene.json` and can all be turned off at once (*Show in recordings*).
+- Changes reach the recording instantly, without restarting it. Layers are saved in `%APPDATA%\Kiisum!\Rawr\scene.json` and can all be turned off at once (*Show in recordings*).
 - While the page is open, Rawr's window is excluded from capture so the preview doesn't show itself over and over.
 
 ## Gallery
@@ -57,7 +57,7 @@ A small card in the top-left corner that never steals focus and, by default, **s
 - All clips in the folder as cards with a thumbnail, duration, date ("5 min ago") and size. It also opens with a double click on the tray icon.
 - Search by name, sort by newest / oldest / largest, total size against the storage limit.
 - Click to edit; on hover, *Show in folder* and *Move to Recycle Bin*.
-- Refreshes by itself when a clip is saved or the folder changes. Thumbnails are generated once and kept in `%LOCALAPPDATA%\Rawr\thumbs`.
+- Refreshes by itself when a clip is saved or the folder changes. Thumbnails are generated once and kept in `%LOCALAPPDATA%\Kiisum!\Rawr\thumbs`.
 - **Virtualized**: only visible rows exist, thumbnails are created when a card scrolls into view and at most 120 stay in memory. With 300 clips: ~105 MB when opened and ~140 MB after scrolling through all of them (previously 182 MB and 233 MB, growing with every clip).
 
 ## Editor
@@ -129,7 +129,7 @@ The workflow downloads the dependencies, runs the tests and publishes the instal
 | Analysis and export | `ffprobe` / `ffmpeg` |
 | Reusable logic | `Rawr.Core` (no UI, with tests in `tests/`) |
 
-Settings live in `%APPDATA%\Rawr\settings.json` and the log in `%LOCALAPPDATA%\Rawr\logs\rawr.log`. Rawr used to be called MeowClipper: on first launch it moves its data folders (and `Videos\MeowClipper` to `Videos\Rawr`, or keeps pointing at it if it can't be moved).
+Settings live in `%APPDATA%\Kiisum!\Rawr\settings.json` and the log in `%LOCALAPPDATA%\Kiisum!\Rawr\logs\rawr.log`; older `%APPDATA%\Rawr` and `%LOCALAPPDATA%\Rawr` folders are moved there on first launch. Rawr used to be called MeowClipper: on first launch it moves its data folders (and `Videos\MeowClipper` to `Videos\Rawr`, or keeps pointing at it if it can't be moved).
 
 ## Tip: separate tracks in OBS
 
