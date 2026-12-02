@@ -36,9 +36,77 @@ public sealed partial class ErrorReporter
 
     public string Folder => _folder;
 
+    private string SessionMarker => Path.Combine(Path.GetDirectoryName(_folder)!, "session.lock");
+
+    public void BeginSession()
+    {
+        try
+        {
+            var marker = SessionMarker;
+            if (File.Exists(marker))
+            {
+                var started = File.GetLastWriteTime(marker);
+                var previous = Log.Tail(40);
+                var windows = WindowsCrashRecord(started);
+                Log.Warn($"Rawr closed unexpectedly last time{(windows is null ? string.Empty : $": {windows}")}");
+                Report("Rawr closed unexpectedly" + (windows is null ? string.Empty : $": {windows}"), null, fatal: false, previous);
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(marker)!);
+            File.WriteAllText(marker, Environment.ProcessId.ToString());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    public void EndSession()
+    {
+        try
+        {
+            File.Delete(SessionMarker);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private static string? WindowsCrashRecord(DateTime since)
+    {
+        try
+        {
+            var query = new System.Diagnostics.Eventing.Reader.EventLogQuery("Application", System.Diagnostics.Eventing.Reader.PathType.LogName,
+                "*[System[Provider[@Name='Application Error' or @Name='.NET Runtime'] and (EventID=1000 or EventID=1026)]]")
+            {
+                ReverseDirection = true,
+            };
+            using var reader = new System.Diagnostics.Eventing.Reader.EventLogReader(query);
+            for (var i = 0; i < 50 && reader.ReadEvent() is { } record; i++)
+            {
+                using (record)
+                {
+                    if (record.TimeCreated is { } time && time < since) break;
+                    var text = record.FormatDescription() ?? string.Join(" | ", record.Properties.Select(p => p.Value?.ToString()));
+                    if (!text.Contains("Rawr.exe", StringComparison.OrdinalIgnoreCase)) continue;
+                    var props = record.Properties.Select(p => p.Value?.ToString() ?? string.Empty).ToList();
+                    return record.Id == 1000 && props.Count > 6
+                        ? $"faulting module {props[3]} {props[4]}, exception 0x{(uint.TryParse(props[6], out var code) ? code.ToString("x8") : props[6])}, offset {(props.Count > 7 ? props[7] : "?")}"
+                        : Anonymizer.Clean(text.Length > 1500 ? text[..1500] : text);
+                }
+            }
+        }
+        catch (Exception ex) when (ex is System.Diagnostics.Eventing.Reader.EventLogException or UnauthorizedAccessException or InvalidOperationException)
+        {
+        }
+
+        return null;
+    }
+
     public bool CanSend => _dsn is not null;
 
-    public void Report(string message, Exception? ex, bool fatal)
+    public void Report(string message, Exception? ex, bool fatal) => Report(message, ex, fatal, null);
+
+    private void Report(string message, Exception? ex, bool fatal, IReadOnlyList<string>? log)
     {
         try
         {
@@ -50,7 +118,7 @@ public sealed partial class ErrorReporter
             }
 
             var id = Guid.NewGuid().ToString("N");
-            var report = Build(id, message, ex, fatal, fingerprint);
+            var report = Build(id, message, ex, fatal, fingerprint, log);
             var pending = Path.Combine(_folder, "pending");
             Directory.CreateDirectory(pending);
             File.WriteAllText(Path.Combine(pending, id + ".json"), report.ToJsonString(new JsonSerializerOptions { WriteIndented = true }), Encoding.UTF8);
@@ -122,7 +190,7 @@ public sealed partial class ErrorReporter
         }
     }
 
-    private static JsonObject Build(string id, string message, Exception? ex, bool fatal, string fingerprint)
+    private static JsonObject Build(string id, string message, Exception? ex, bool fatal, string fingerprint, IReadOnlyList<string>? log = null)
     {
         var report = new JsonObject
         {
@@ -144,10 +212,10 @@ public sealed partial class ErrorReporter
             },
             ["extra"] = new JsonObject
             {
-                ["recent_log"] = new JsonArray(Log.Tail(300)
+                ["recent_log"] = new JsonArray((log ?? Log.Tail(300)
                     .Where(l => l.Contains("[WARN]", StringComparison.Ordinal) || l.Contains("[ERROR]", StringComparison.Ordinal)
                                 || l.Contains("obs [Error]", StringComparison.Ordinal) || l.Contains("obs [Warning]", StringComparison.Ordinal))
-                    .TakeLast(25)
+                    .TakeLast(25))
                     .Select(l => (JsonNode)JsonValue.Create(Anonymizer.Clean(l.Length > 400 ? l[..400] : l))!)
                     .ToArray()),
             },

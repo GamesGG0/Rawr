@@ -149,6 +149,7 @@ public partial class App : Application
 
             _singleInstance.ArgumentsReceived += forwarded => Dispatcher.InvokeAsync(() => HandleArguments(forwarded));
             _singleInstance.StartListening();
+            Reporter.BeginSession();
         }
 
         Clips = new ClipsService(Settings);
@@ -181,6 +182,7 @@ public partial class App : Application
         Recorder?.Dispose();
         Scene?.SaveNow();
         Settings.Save();
+        if (_singleInstance is not null) Reporter?.EndSession();
         _singleInstance?.Dispose();
         base.OnExit(e);
     }

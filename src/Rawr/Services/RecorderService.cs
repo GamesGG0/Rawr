@@ -420,9 +420,12 @@ public sealed class RecorderService : IDisposable
         }
     }
 
-    public IReadOnlyList<AudioDevice> ListDesktopDevices() => SafeList(_recorder.ListDesktopDevices);
+    private IReadOnlyList<AudioDevice> _desktopDevices = [];
+    private IReadOnlyList<AudioDevice> _microphones = [];
 
-    public IReadOnlyList<AudioDevice> ListMicrophones() => SafeList(_recorder.ListMicrophones);
+    public IReadOnlyList<AudioDevice> ListDesktopDevices() => _desktopDevices = SafeList(_recorder.ListDesktopDevices, _desktopDevices);
+
+    public IReadOnlyList<AudioDevice> ListMicrophones() => _microphones = SafeList(_recorder.ListMicrophones, _microphones);
 
     public void Dispose()
     {
@@ -518,8 +521,9 @@ public sealed class RecorderService : IDisposable
         return RecorderEncoder.X264;
     }
 
-    private IReadOnlyList<AudioDevice> SafeList(Func<IReadOnlyList<AudioDevice>> list)
+    private IReadOnlyList<AudioDevice> SafeList(Func<IReadOnlyList<AudioDevice>> list, IReadOnlyList<AudioDevice> previous)
     {
+        if (_disposed || !_gate.Wait(TimeSpan.Zero)) return previous;
         try
         {
             return list();
@@ -527,7 +531,11 @@ public sealed class RecorderService : IDisposable
         catch (Exception ex)
         {
             Log.Warn($"Could not list audio devices: {ex.Message}");
-            return [];
+            return previous;
+        }
+        finally
+        {
+            _gate.Release();
         }
     }
 

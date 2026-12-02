@@ -72,11 +72,11 @@ public partial class EditorView
                 var saved = new TaskCompletionSource<string?>();
                 void OnSaved(string path) => saved.TrySetResult(path);
                 void OnFailed(string message) => saved.TrySetResult(null);
-                saver.ClipSaved += OnSaved;
+                App.Instance.ClipSaved += OnSaved;
                 saver.SaveFailed += OnFailed;
                 await saver.SaveClipAsync();
                 var clip = await saved.Task.WaitAsync(TimeSpan.FromSeconds(60));
-                saver.ClipSaved -= OnSaved;
+                App.Instance.ClipSaved -= OnSaved;
                 saver.SaveFailed -= OnFailed;
                 Log.Info($"DEBUG saved clip: {clip ?? "(failed)"}");
                 if (clip is not null) await OpenFileAsync(clip);

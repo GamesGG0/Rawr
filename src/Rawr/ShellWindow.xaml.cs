@@ -331,7 +331,7 @@ public partial class ShellWindow : Window
             if (args.Contains("--debug-save-clip") && App.Instance.Recorder is { } saver)
             {
                 var saved = new TaskCompletionSource<string?>();
-                saver.ClipSaved += path => saved.TrySetResult(path);
+                App.Instance.ClipSaved += path => saved.TrySetResult(path);
                 saver.SaveFailed += _ => saved.TrySetResult(null);
                 await saver.SaveClipAsync();
                 Core.Diagnostics.Log.Info($"DEBUG saved clip: {await saved.Task.WaitAsync(TimeSpan.FromSeconds(60)) ?? "(failed)"}");
@@ -344,7 +344,7 @@ public partial class ShellWindow : Window
             {
                 await Task.Delay(int.TryParse(Get("--debug-save-delay"), out var delay) ? delay : 1500);
                 var saved = new TaskCompletionSource<string?>();
-                saver.ClipSaved += path => saved.TrySetResult(path);
+                App.Instance.ClipSaved += path => saved.TrySetResult(path);
                 saver.SaveFailed += _ => saved.TrySetResult(null);
                 await saver.SaveClipAsync();
                 await saved.Task.WaitAsync(TimeSpan.FromSeconds(60));
@@ -453,7 +453,7 @@ public partial class ShellWindow : Window
         if (args.Contains("--debug-scene-clip") && App.Instance.Recorder is { } clipper)
         {
             var saved = new TaskCompletionSource<string?>();
-            clipper.ClipSaved += path => saved.TrySetResult(path);
+            App.Instance.ClipSaved += path => saved.TrySetResult(path);
             clipper.SaveFailed += _ => saved.TrySetResult(null);
             await clipper.SaveClipAsync();
             Core.Diagnostics.Log.Info($"DEBUG saved clip: {await saved.Task.WaitAsync(TimeSpan.FromSeconds(60)) ?? "(failed)"}");

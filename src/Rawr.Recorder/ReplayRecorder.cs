@@ -63,6 +63,7 @@ public sealed partial class ReplayRecorder : IDisposable
 
     public bool GameHookInjected => _hookInjected;
     private bool _disposed;
+    private readonly object _sessionLock = new();
 
     private const long WindowMethodWgc = 2;
 
@@ -82,13 +83,16 @@ public sealed partial class ReplayRecorder : IDisposable
     {
         get
         {
-            try
+            lock (_sessionLock)
             {
-                return _replay is { IsActive: true } replay ? replay.TotalFrames : -1;
-            }
-            catch (Exception)
-            {
-                return -1;
+                try
+                {
+                    return _replay is { IsActive: true } replay ? replay.TotalFrames : -1;
+                }
+                catch (Exception)
+                {
+                    return -1;
+                }
             }
         }
     }
@@ -218,7 +222,11 @@ public sealed partial class ReplayRecorder : IDisposable
 
     private void SetScreensVisible(bool visible)
     {
-        foreach (var item in _screenItems) item.SetVisible(visible);
+        lock (_sessionLock)
+        {
+            if (_scene is null) return;
+            foreach (var item in _screenItems) item.SetVisible(visible);
+        }
     }
 
     private void ClearLastFrame()
@@ -228,19 +236,26 @@ public sealed partial class ReplayRecorder : IDisposable
 
     private void OnSnapshot(in ObsKit.NET.Video.RawVideoFrame frame)
     {
-        _snapshotTaken = true;
-        if (_outOfFocus || _target is null || !IsGameHooked) return;
-        var pixels = frame.GetPackedPlane();
-        var stride = (int)frame.GetLinesize(0);
-        var width = (int)frame.Width;
-        var height = (int)frame.Height;
-        if (!HasPicture(pixels, width, height, stride)) return;
-
-        lock (_frameLock)
+        try
         {
-            if (_lastFrame is null || _lastFrame.Length != pixels.Length) _lastFrame = new byte[pixels.Length];
-            pixels.CopyTo(_lastFrame);
-            (_lastFrameWidth, _lastFrameHeight, _lastFrameStride) = (width, height, stride);
+            _snapshotTaken = true;
+            if (_outOfFocus || _target is null || !IsGameHooked) return;
+            var pixels = frame.GetPackedPlane();
+            var stride = (int)frame.GetLinesize(0);
+            var width = (int)frame.Width;
+            var height = (int)frame.Height;
+            if (!HasPicture(pixels, width, height, stride)) return;
+
+            lock (_frameLock)
+            {
+                if (_lastFrame is null || _lastFrame.Length != pixels.Length) _lastFrame = new byte[pixels.Length];
+                pixels.CopyTo(_lastFrame);
+                (_lastFrameWidth, _lastFrameHeight, _lastFrameStride) = (width, height, stride);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Game snapshot handler failed", ex);
         }
     }
 
@@ -357,14 +372,20 @@ public sealed partial class ReplayRecorder : IDisposable
                 .ExcludeModule("obs-websocket")
                 .WithLogging((level, message) =>
                 {
-                    Log.Info($"obs [{level}] {message}");
-                    if (message.Contains("[game-capture: 'Game", StringComparison.Ordinal)
-                        && message.Contains("existing hook found", StringComparison.Ordinal))
+                    try
                     {
-                        _hookInjected = true;
+                        Log.Info($"obs [{level}] {message}");
+                        if (message.Contains("[game-capture: 'Game", StringComparison.Ordinal)
+                            && message.Contains("existing hook found", StringComparison.Ordinal))
+                        {
+                            _hookInjected = true;
+                        }
+                        const string loading = "Loading module: ";
+                        if (message.StartsWith(loading, StringComparison.Ordinal)) ModuleLoading?.Invoke(message[loading.Length..].Trim());
                     }
-                    const string loading = "Loading module: ";
-                    if (message.StartsWith(loading, StringComparison.Ordinal)) ModuleLoading?.Invoke(message[loading.Length..].Trim());
+                    catch (Exception)
+                    {
+                    }
                 })
                 .WithVideo(v => v.BaseResolution(options.BaseWidth, options.BaseHeight)
                     .OutputResolution(options.Width, options.Height)
@@ -412,16 +433,30 @@ public sealed partial class ReplayRecorder : IDisposable
                 if (options.GameAudioOnly) game.SetCaptureAudio(true);
                 game.Hooked += g =>
                 {
-                    Log.Info($"Game capture hooked {g.HookedExecutable}");
-                    SetScreensVisible(false);
-                    GameHooked?.Invoke(g.HookedExecutable ?? string.Empty);
+                    try
+                    {
+                        Log.Info($"Game capture hooked {g.HookedExecutable}");
+                        SetScreensVisible(false);
+                        GameHooked?.Invoke(g.HookedExecutable ?? string.Empty);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error("Game hook handler failed", ex);
+                    }
                 };
                 game.Unhooked += _ =>
                 {
-                    Log.Info("Game capture unhooked");
-                    if (_windowMode) return;
-                    SetScreensVisible(true);
-                    GameUnhooked?.Invoke();
+                    try
+                    {
+                        Log.Info("Game capture unhooked");
+                        if (_windowMode) return;
+                        SetScreensVisible(true);
+                        GameUnhooked?.Invoke();
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error("Game unhook handler failed", ex);
+                    }
                 };
                 scene.AddSource(game, item => item.SetBounds(ScaleInner, options.BaseWidth, options.BaseHeight));
                 _game = game;
@@ -513,17 +548,28 @@ public sealed partial class ReplayRecorder : IDisposable
     private void StopSession()
     {
         StopTimelapseForSession();
-        try
+        StopSnapshots();
+        StopPreview();
+        lock (_sessionLock)
         {
-            if (_replay is { IsActive: true }) _replay.Stop(true, 10_000);
-            _replay?.Dispose();
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Error while stopping the replay buffer", ex);
+            var replay = _replay;
+            _replay = null;
+            _scene = null;
+            try
+            {
+                if (replay is not null)
+                {
+                    replay.Saved -= OnReplaySaved;
+                    if (replay.IsActive) replay.Stop(true, 10_000);
+                    replay.Dispose();
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Error while stopping the replay buffer", ex);
+            }
         }
 
-        StopSnapshots();
         Interlocked.Exchange(ref _pendingSave, null)?.TrySetException(new TimeoutException("The recorder stopped before the clip was written."));
         RemoveGameMonitor();
         StopPreview();
@@ -545,6 +591,14 @@ public sealed partial class ReplayRecorder : IDisposable
             for (uint channel = 0; channel <= 3; channel++) Obs.ClearOutputSource(channel);
         }
 
+        lock (_sessionLock)
+        {
+            ReleaseSessionObjects();
+        }
+    }
+
+    private void ReleaseSessionObjects()
+    {
         for (var i = _session.Count - 1; i >= 0; i--)
         {
             try
