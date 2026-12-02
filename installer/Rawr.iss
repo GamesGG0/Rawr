@@ -56,6 +56,10 @@ en.PartFfmpeg=FFmpeg
 es.PartFfmpeg=FFmpeg
 en.PartLibmpv=Video preview (libmpv)
 es.PartLibmpv=Vista previa de video (libmpv)
+en.DownloadingPart=Downloading %1 (%2 of %3)
+es.DownloadingPart=Descargando %1 (%2 de %3)
+en.DownloadedSize=%1 MB of %2 MB
+es.DownloadedSize=%1 MB de %2 MB
 en.Unpacking=Unpacking %1...
 es.Unpacking=Descomprimiendo %1...
 en.DownloadFailed=Could not download %1.%n%n%2%n%nCheck your internet connection, or install Rawr with Rawr-Offline-Setup from the releases page.
@@ -93,6 +97,7 @@ const
 var
   DownloadPage: TDownloadWizardPage;
   Downloaded: Boolean;
+  CurrentPart: Integer;
 
 function PartFile(Index: Integer): String;
 begin
@@ -130,21 +135,21 @@ begin
   end;
 end;
 
-function PartNameOf(const FileName: String): String;
-var
-  I: Integer;
+function PartTitle(Index: Integer): String;
 begin
-  Result := FileName;
-  for I := 0 to PartCount - 1 do
-    if CompareText(ExtractFileName(FileName), PartFile(I)) = 0 then
-      Result := PartName(I);
+  Result := FmtMessage(CustomMessage('DownloadingPart'), [PartName(Index), IntToStr(Index + 1), IntToStr(PartCount)]);
 end;
 
 function OnDownloadProgress(const Url, FileName: String; const Progress, ProgressMax: Int64): Boolean;
+var
+  Size: String;
 begin
   if DownloadPage <> nil then
   begin
-    DownloadPage.SetText(CustomMessage('LoadingText'), PartNameOf(FileName));
+    Size := '';
+    if ProgressMax > 0 then
+      Size := FmtMessage(CustomMessage('DownloadedSize'), [IntToStr(Progress div 1048576), IntToStr(ProgressMax div 1048576)]);
+    DownloadPage.SetText(PartTitle(CurrentPart), Size);
     DownloadPage.SetProgress(Progress, ProgressMax);
   end;
   Result := True;
@@ -158,6 +163,7 @@ begin
   if Downloaded then exit;
   for I := 0 to PartCount - 1 do
   begin
+    CurrentPart := I;
     try
       DownloadTemporaryFile(BaseUrl + PartFile(I), PartFile(I), PartHash(I), @OnDownloadProgress);
     except
@@ -176,7 +182,7 @@ begin
   if CurPageID <> wpReady then exit;
   DownloadPage.Show;
   try
-    DownloadPage.SetText(CustomMessage('LoadingText'), '');
+    DownloadPage.SetText(PartTitle(0), '');
     Error := DownloadParts;
   finally
     DownloadPage.Hide;
