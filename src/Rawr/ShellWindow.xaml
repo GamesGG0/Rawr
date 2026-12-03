@@ -62,9 +62,11 @@
 
                 <StackPanel Grid.Row="1">
                     <RadioButton x:Name="NavHome" Style="{StaticResource NavItem}" GroupName="Nav" Tag="&#xE80F;" Content="{l:T nav.home}" Checked="OnNavChecked"/>
+                    <RadioButton x:Name="NavSummary" Style="{StaticResource NavItem}" GroupName="Nav" Tag="&#xE9D2;" Content="{l:T home.summary}" Checked="OnNavChecked"/>
                     <RadioButton x:Name="NavClips" Style="{StaticResource NavItem}" GroupName="Nav" Tag="&#xE714;" Content="{l:T nav.clips}" Checked="OnNavChecked"/>
                     <RadioButton x:Name="NavFavorites" Style="{StaticResource NavItem}" GroupName="Nav" Tag="&#xE734;" Content="{l:T nav.favorites}" Checked="OnNavChecked"/>
                     <RadioButton x:Name="NavScene" Style="{StaticResource NavItem}" GroupName="Nav" Tag="&#xE81E;" Content="{l:T nav.scene}" Checked="OnNavChecked"/>
+                    <RadioButton x:Name="NavWhatsNew" Style="{StaticResource NavItem}" GroupName="Nav" Tag="&#xE789;" Content="{l:T nav.whatsNew}" Checked="OnNavChecked"/>
                 </StackPanel>
 
                 <StackPanel Grid.Row="3" Margin="0,0,0,12">

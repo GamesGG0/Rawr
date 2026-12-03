@@ -3,6 +3,7 @@ using System.Windows.Media;
 using Rawr.Core.Diagnostics;
 using Rawr.Core.Localization;
 using Rawr.Core.Media;
+using Rawr.Core.Settings;
 using Rawr.Core.Tools;
 
 namespace Rawr.Services;
@@ -67,10 +68,11 @@ public sealed class SoundService
         }
     }
 
-    public async void Play(ClipSound sound, string? customPath, double volume)
+    public async void Play(ClipSound sound, SoundPreset preset, string? customPath, double volume)
     {
+        if (preset == SoundPreset.None) return;
         var path = DefaultPath(sound);
-        if (!string.IsNullOrWhiteSpace(customPath) && File.Exists(customPath))
+        if (preset == SoundPreset.Custom && !string.IsNullOrWhiteSpace(customPath) && File.Exists(customPath))
         {
             try
             {

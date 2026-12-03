@@ -47,6 +47,20 @@ public partial class EditorView
                     Log.Info($"DEBUG timelapse: {await finished.Task.WaitAsync(TimeSpan.FromSeconds(60))}");
                 }
 
+                if (TryNumber(Get("--debug-fake-load"), out var loadSeconds))
+                {
+                    var lowered = new TaskCompletionSource();
+                    recorder.QualityChanged += change =>
+                    {
+                        if (change == Core.Settings.QualityChange.Lowered) lowered.TrySetResult();
+                    };
+                    recorder.DebugFakeLoad = true;
+                    var done = await Task.WhenAny(lowered.Task, Task.Delay(TimeSpan.FromSeconds(loadSeconds)));
+                    recorder.DebugFakeLoad = false;
+                    Log.Info($"DEBUG fake load lowered: {done == lowered.Task}, now {recorder.LoweredSummary ?? "full quality"}, " +
+                             $"state {recorder.State}, height {recorder.RecordingHeight}");
+                }
+
                 if (args.Contains("--debug-fake-stall"))
                 {
                     var recovered = new TaskCompletionSource();
@@ -146,9 +160,9 @@ public partial class EditorView
                     Log.Info($"DEBUG prepare {path}: {await sounds.PrepareAsync(path) ?? "ok"}");
                 }
 
-                sounds.Play(ClipSound.Start, soundSettings.StartSoundPath, 0.3);
-                await Task.Delay(1200);
-                sounds.Play(ClipSound.Saved, soundSettings.SavedSoundPath, 0.3);
+                sounds.Play(ClipSound.Start, soundSettings.StartSoundPreset, soundSettings.StartSoundPath, 0.3);
+                await Task.Delay(1800);
+                sounds.Play(ClipSound.Saved, soundSettings.SavedSoundPreset, soundSettings.SavedSoundPath, 0.3);
                 await Task.Delay(1500);
             }
 
@@ -196,6 +210,8 @@ public partial class EditorView
                 }
 
                 await Task.Delay(1500);
+                if (Get("--debug-settings-search") is { } query && App.Instance.OpenSettingsWindow is { } searched) searched.SearchBox.Text = query;
+                if (TryNumber(Get("--debug-settings-scroll"), out var offset)) App.Instance.OpenSettingsWindow?.Scroller.ScrollToVerticalOffset(offset);
                 if (args.Contains("--debug-settings-bottom")) App.Instance.OpenSettingsWindow?.Scroller.ScrollToEnd();
                 await Task.Delay(300);
                 if (App.Instance.OpenSettingsWindow is { } settingsWindow) CaptureWindow(settingsWindow, settingsShot);

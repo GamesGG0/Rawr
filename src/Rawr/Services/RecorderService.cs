@@ -29,11 +29,18 @@ public sealed class RecorderService : IDisposable
     private readonly DispatcherTimer _watchdog;
     private long _lastFrames = -1;
     private int _stalledChecks;
+    private readonly QualityGovernor _governor = new();
+    private readonly SystemLoad _load = new();
+    private readonly DispatcherTimer _loadMonitor;
+    private FrameCounters? _lastCounters;
 
     public RecorderService(Dispatcher ui)
     {
         _ui = ui;
         _watchdog = new DispatcherTimer(TimeSpan.FromSeconds(5), DispatcherPriority.Background, async (_, _) => await CheckStalledAsync(), ui);
+        _loadMonitor = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = TimeSpan.FromSeconds(2) };
+        _loadMonitor.Tick += async (_, _) => await CheckLoadAsync();
+        _loadMonitor.Start();
         _recorder.ModuleLoading += module => _ui.BeginInvoke(() => Progress?.Invoke(Loc.F("loading.module", module)));
         _recorder.GameHooked += exe => _ui.BeginInvoke(() =>
         {
@@ -53,6 +60,8 @@ public sealed class RecorderService : IDisposable
     public event Action? Recovered;
 
     internal bool DebugFreezeFrames { get; set; }
+
+    internal bool DebugFakeLoad { get; set; }
 
     private const int StalledChecks = 3;
 
@@ -87,6 +96,90 @@ public sealed class RecorderService : IDisposable
         _lastFrames = -1;
         await ApplyAsync(_settings, forceRestart: true);
         if (notify && State == RecorderState.Recording) Recovered?.Invoke();
+    }
+
+    public event Action<QualityChange>? QualityChanged;
+
+    public bool QualityLowered => _settings.AutoAdjustQuality && _governor.Level > 0;
+
+    public string? LoweredSummary => QualityLowered ? Describe(Effective(_settings)) : null;
+
+    private async Task CheckLoadAsync()
+    {
+        var cpu = _load.SampleCpu();
+        if (_disposed || State != RecorderState.Recording || !_settings.AutoAdjustQuality)
+        {
+            _lastCounters = null;
+            return;
+        }
+
+        if (!_gate.Wait(0)) return;
+        FrameCounters? counters;
+        try
+        {
+            counters = _recorder.ReadFrameCounters();
+        }
+        finally
+        {
+            _gate.Release();
+        }
+
+        var previous = _lastCounters;
+        _lastCounters = counters;
+        if (counters is not { } now || previous is not { } then || now.Composed < then.Composed || now.Output < then.Output) return;
+
+        var sample = new LoadSample(
+            Ratio(now.Lagged - then.Lagged, now.Composed - then.Composed),
+            Ratio(now.Skipped - then.Skipped, now.Output - then.Output),
+            cpu,
+            SystemLoad.MemoryLoad(),
+            _recorder.Options?.Encoder == RecorderEncoder.X264);
+        if (DebugFakeLoad)
+        {
+            Log.Info($"DEBUG real load sample: {sample}");
+            sample = sample with { RenderLag = 1 };
+        }
+
+        var ladder = Ladder(_settings);
+        _governor.MaxLevel = ladder.Count - 1;
+        var change = _governor.Observe(sample, Environment.TickCount64, canChange: !_saving && !IsTimelapseRunning);
+        if (change == QualityChange.None) return;
+
+        Log.Info($"{(change == QualityChange.Lowered ? "PC under load" : "Load calmed down")} " +
+                 $"(render lag {sample.RenderLag:P0}, encode lag {sample.EncodeLag:P0}, CPU {sample.Cpu:P0}, memory {sample.Memory:P0}): " +
+                 $"recording at step {_governor.Level}/{ladder.Count - 1}, {Describe(ladder[_governor.Level])}");
+        await ApplyAsync(_settings, forceRestart: true);
+        QualityChanged?.Invoke(change);
+    }
+
+    private static double Ratio(long part, long whole) => whole > 0 ? Math.Clamp(part / (double)whole, 0, 1) : 0;
+
+    private RecorderSettings Effective(RecorderSettings settings)
+    {
+        if (!settings.AutoAdjustQuality || _governor.Level == 0) return settings;
+        var ladder = Ladder(settings);
+        return ladder[Math.Min(_governor.Level, ladder.Count - 1)];
+    }
+
+    private static IReadOnlyList<RecorderSettings> Ladder(RecorderSettings settings) => AdaptiveQuality.Ladder(settings, NativeHeight(settings));
+
+    private static int NativeHeight(RecorderSettings settings)
+    {
+        IReadOnlyList<System.Windows.Forms.Screen> screens = settings.UsesWindow
+            ? [System.Windows.Forms.Screen.PrimaryScreen ?? System.Windows.Forms.Screen.AllScreens[0]]
+            : ChosenScreens(settings);
+        return screens.Max(s => s.Bounds.Height);
+    }
+
+    private static string Describe(RecorderSettings settings)
+    {
+        var quality = Loc.T(settings.Quality switch
+        {
+            RecordingQuality.High => "editor.quality.high",
+            RecordingQuality.Normal => "editor.quality.normal",
+            _ => "editor.quality.light",
+        }).ToLower(Loc.Instance.Culture);
+        return Loc.F("adaptive.summary", AdaptiveQuality.EffectiveHeight(settings, NativeHeight(settings)), settings.Fps, quality);
     }
 
     public event Action<string>? Progress;
@@ -182,7 +275,10 @@ public sealed class RecorderService : IDisposable
         var previous = _settings;
         _settings = settings.Clone();
         var running = State is RecorderState.Recording or RecorderState.Starting;
-        if (!forceRestart && running && !previous.RequiresRestart(settings)) return;
+        var restoreQuality = _governor.Level > 0 && !settings.AutoAdjustQuality;
+        if (previous.RequiresRestart(settings) || previous.AutoAdjustQuality != settings.AutoAdjustQuality) _governor.Reset();
+        _lastCounters = null;
+        if (!forceRestart && running && !previous.RequiresRestart(settings) && !restoreQuality) return;
 
         if (!settings.Enabled)
         {
@@ -194,7 +290,7 @@ public sealed class RecorderService : IDisposable
         SetState(RecorderState.Starting, null);
         GameActive = false;
         Progress?.Invoke(Loc.T("loading.recorder"));
-        var options = BuildOptions(settings);
+        var options = BuildOptions(Effective(settings));
         if (OverlayProvider is { } overlays) options = options with { Overlays = overlays(options.BaseWidth, options.BaseHeight) };
         try
         {
@@ -432,6 +528,7 @@ public sealed class RecorderService : IDisposable
         if (_disposed) return;
         _disposed = true;
         _watchdog.Stop();
+        _loadMonitor.Stop();
         _gate.Wait(TimeSpan.FromSeconds(15));
         _recorder.Dispose();
     }
@@ -442,6 +539,7 @@ public sealed class RecorderService : IDisposable
         var baseWidth = (uint)layout.Width;
         var baseHeight = (uint)layout.Height;
         var (width, height) = ((uint)layout.OutputWidth, (uint)layout.OutputHeight);
+        var bufferSeconds = RecorderSettings.ClampClipSeconds(settings.SecondsBefore) + Math.Clamp(settings.SecondsAfter, 0, 120);
 
         return new RecorderOptions
         {
@@ -456,7 +554,8 @@ public sealed class RecorderService : IDisposable
             Width = width,
             Height = height,
             Fps = (uint)Math.Clamp(settings.Fps, 10, 240),
-            BufferSeconds = Math.Clamp(settings.SecondsBefore, 5, 600) + Math.Clamp(settings.SecondsAfter, 0, 120),
+            BufferSeconds = bufferSeconds,
+            BufferMaxMegabytes = Math.Max(2048, bufferSeconds * 5),
             Encoder = settings.Encoder == RecordingEncoder.Cpu ? RecorderEncoder.X264 : PickGpuEncoder(),
             Quality = settings.QualityLevel,
             AutoGameFocus = settings.AutoGameFocus,

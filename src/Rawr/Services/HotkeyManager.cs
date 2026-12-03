@@ -44,6 +44,11 @@ public readonly record struct HotkeyGesture(ModifierKeys Modifiers, Key Key)
     public static bool IsModifierKey(Key key) => key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt
         or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin or Key.System;
 
+    public bool BlocksTyping =>
+        (Modifiers & (ModifierKeys.Control | ModifierKeys.Alt | ModifierKeys.Windows)) == 0
+        && Key is (>= Key.A and <= Key.Z) or (>= Key.D0 and <= Key.D9) or (>= Key.Oem1 and <= Key.Oem102)
+            or Key.Space or Key.Enter or Key.Tab or Key.Back;
+
     public override string ToString()
     {
         var parts = new List<string>();
@@ -93,17 +98,30 @@ public sealed class HotkeyManager : IDisposable
     public bool Register(HotkeyGesture gesture)
     {
         Unregister();
+        if (!RegisterHotKey(_window.Handle, HotkeyId, NativeModifiers(gesture), NativeKey(gesture))) return false;
+        _registered = gesture;
+        return true;
+    }
+
+    public static bool IsAvailable(HotkeyGesture gesture)
+    {
+        const int probeId = 0xC12;
+        if (!RegisterHotKey(IntPtr.Zero, probeId, NativeModifiers(gesture), NativeKey(gesture))) return false;
+        UnregisterHotKey(IntPtr.Zero, probeId);
+        return true;
+    }
+
+    private static uint NativeModifiers(HotkeyGesture gesture)
+    {
         uint modifiers = MOD_NOREPEAT;
         if (gesture.Modifiers.HasFlag(ModifierKeys.Alt)) modifiers |= MOD_ALT;
         if (gesture.Modifiers.HasFlag(ModifierKeys.Control)) modifiers |= MOD_CONTROL;
         if (gesture.Modifiers.HasFlag(ModifierKeys.Shift)) modifiers |= MOD_SHIFT;
         if (gesture.Modifiers.HasFlag(ModifierKeys.Windows)) modifiers |= MOD_WIN;
-
-        var vk = (uint)KeyInterop.VirtualKeyFromKey(gesture.Key);
-        if (!RegisterHotKey(_window.Handle, HotkeyId, modifiers, vk)) return false;
-        _registered = gesture;
-        return true;
+        return modifiers;
     }
+
+    private static uint NativeKey(HotkeyGesture gesture) => (uint)KeyInterop.VirtualKeyFromKey(gesture.Key);
 
     public void Unregister()
     {

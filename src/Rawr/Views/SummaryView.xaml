@@ -1,0 +1,168 @@
+<UserControl x:Class="Rawr.Views.SummaryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:Rawr.Localization">
+    <UserControl.Resources>
+        <Style x:Key="StatNumber" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="28"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+        </Style>
+        <Style x:Key="StatLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="TileTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="10,0,0,0"/>
+        </Style>
+        <Style x:Key="TileIcon" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>
+            <Setter Property="FontSize" Value="16"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="TileHeader" TargetType="StackPanel">
+            <Setter Property="Orientation" Value="Horizontal"/>
+            <Setter Property="Margin" Value="0,0,0,16"/>
+        </Style>
+        <Style x:Key="Tile" TargetType="Border" BasedOn="{StaticResource SettingTile}">
+            <Setter Property="Padding" Value="22,18"/>
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid Margin="0,0,12,12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MaxWidth="1000"/>
+                <ColumnDefinition Width="0"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+
+                <Border Style="{StaticResource Tile}">
+                    <StackPanel>
+                        <StackPanel Style="{StaticResource TileHeader}">
+                            <TextBlock Text="&#xE9D2;" Style="{StaticResource TileIcon}"/>
+                            <TextBlock Text="{l:T home.summary}" Style="{StaticResource TileTitle}"/>
+                        </StackPanel>
+                        <UniformGrid Columns="4">
+                            <StackPanel>
+                                <TextBlock x:Name="ClipCount" Style="{StaticResource StatNumber}"/>
+                                <TextBlock Text="{l:T home.stat.clips}" Style="{StaticResource StatLabel}"/>
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock x:Name="WeekCount" Style="{StaticResource StatNumber}"/>
+                                <TextBlock Text="{l:T summary.stat.week}" Style="{StaticResource StatLabel}"/>
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock x:Name="SpaceUsed" Style="{StaticResource StatNumber}"/>
+                                <TextBlock x:Name="SpaceUnit" Style="{StaticResource StatLabel}"/>
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock x:Name="FavoriteCount" Style="{StaticResource StatNumber}"/>
+                                <TextBlock Text="{l:T home.stat.favorites}" Style="{StaticResource StatLabel}"/>
+                            </StackPanel>
+                        </UniformGrid>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Tile}">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,16">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE9D9;" Style="{StaticResource TileIcon}"/>
+                                <TextBlock Text="{l:T summary.activity}" Style="{StaticResource TileTitle}"/>
+                            </StackPanel>
+                            <TextBlock x:Name="ActivityTotal" Style="{StaticResource StatLabel}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                        </Grid>
+                        <UniformGrid x:Name="ActivityChart" Rows="1" Height="130"/>
+                    </StackPanel>
+                </Border>
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="8"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Border Style="{StaticResource Tile}">
+                        <StackPanel>
+                            <Grid>
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Width="18" Height="22" Stretch="Uniform" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Center"
+                                          Data="M8,0 C9,4 13,6 13,10.5 C13,14 10.8,16 8,16 C5.2,16 3,14 3,10.8 C3,8.5 4.5,7 5.5,6 C5.6,8 6.4,9 7.4,9.2 C7,6.5 7.2,3 8,0 Z"/>
+                                    <TextBlock x:Name="StreakCount" Style="{StaticResource StatNumber}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="StreakLabel" Style="{StaticResource StatLabel}" Margin="8,0,0,5" VerticalAlignment="Bottom"/>
+                                </StackPanel>
+                                <TextBlock x:Name="StreakBest" Style="{StaticResource StatLabel}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                            </Grid>
+                            <UniformGrid x:Name="WeekGrid" Columns="7" Margin="0,14,0,0"/>
+                            <TextBlock x:Name="SiestaText" Style="{StaticResource StatLabel}" Margin="0,12,0,0" ToolTip="{l:T home.siestas.tip}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Grid.Column="2" Style="{StaticResource Tile}">
+                        <StackPanel>
+                            <StackPanel Style="{StaticResource TileHeader}">
+                                <TextBlock Text="&#xEDA2;" Style="{StaticResource TileIcon}"/>
+                                <TextBlock Text="{l:T home.storage}" Style="{StaticResource TileTitle}"/>
+                            </StackPanel>
+                            <ProgressBar x:Name="StorageBar" Minimum="0" Maximum="1" Height="6" Margin="0,0,0,10"/>
+                            <TextBlock x:Name="StorageText" Style="{StaticResource StatLabel}"/>
+                            <TextBlock x:Name="DiskText" Style="{StaticResource StatLabel}" Margin="0,2,0,0"/>
+                            <TextBlock x:Name="AverageText" Style="{StaticResource StatLabel}" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="8"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Border Style="{StaticResource Tile}">
+                        <StackPanel>
+                            <StackPanel Style="{StaticResource TileHeader}">
+                                <TextBlock Text="&#xE7FC;" Style="{StaticResource TileIcon}"/>
+                                <TextBlock Text="{l:T summary.sources}" Style="{StaticResource TileTitle}"/>
+                            </StackPanel>
+                            <StackPanel x:Name="SourceList"/>
+                            <TextBlock x:Name="SourceEmpty" Text="{l:T summary.sources.empty}" Style="{StaticResource StatLabel}" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Grid.Column="2" Style="{StaticResource Tile}">
+                        <StackPanel>
+                            <StackPanel Style="{StaticResource TileHeader}">
+                                <TextBlock Text="&#xE734;" Style="{StaticResource TileIcon}"/>
+                                <TextBlock Text="{l:T summary.highlights}" Style="{StaticResource TileTitle}"/>
+                            </StackPanel>
+                            <StackPanel x:Name="HighlightList"/>
+                            <TextBlock x:Name="HighlightEmpty" Text="{l:T summary.none}" Style="{StaticResource StatLabel}" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+                <Border Style="{StaticResource Tile}">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,16">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE7C8;" Style="{StaticResource TileIcon}"/>
+                                <TextBlock Text="{l:T summary.setup}" Style="{StaticResource TileTitle}"/>
+                            </StackPanel>
+                            <Button Style="{StaticResource LinkButton}" Content="{l:T summary.setup.change}" HorizontalAlignment="Right"
+                                    VerticalAlignment="Center" Click="OnSettingsClick"/>
+                        </Grid>
+                        <UniformGrid x:Name="SetupGrid" Columns="3"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

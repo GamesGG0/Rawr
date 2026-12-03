@@ -4,7 +4,7 @@
         xmlns:l="clr-namespace:Rawr.Localization"
         xmlns:conv="clr-namespace:Rawr.Converters"
         Title="{l:T settings.title}"
-        Width="720" Height="820" MinWidth="620" MinHeight="520"
+        Width="760" Height="860" MinWidth="640" MinHeight="520"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource BgBrush}" Foreground="{DynamicResource TextBrush}"
         FontFamily="{StaticResource UiFont}" FontSize="13" UseLayoutRounding="True">
@@ -12,461 +12,617 @@
     <Window.Resources>
         <conv:EnumToBoolConverter x:Key="EnumBool"/>
         <conv:NotEmptyToVisibilityConverter x:Key="NotEmptyToVis"/>
+        <conv:NotEmptyToVisibilityConverter x:Key="EmptyToVis" Invert="True"/>
         <conv:BoolToVisibilityConverter x:Key="BoolToVis"/>
         <conv:BoolToVisibilityConverter x:Key="BoolToVisInverted" Invert="True"/>
-        <Style x:Key="Row" TargetType="Grid">
-            <Setter Property="Margin" Value="0,0,0,14"/>
+        <Style x:Key="FieldError" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,6,0,0"/>
         </Style>
     </Window.Resources>
 
     <Grid>
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="22,18,22,4">
+        <Border Padding="22,18,22,14" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,0,0,1">
+            <Grid ToolTip="{l:T settings.search.tip}">
+                <TextBox x:Name="SearchBox" Style="{StaticResource InputBox}" Padding="17,4,17,4" TextChanged="OnSearchChanged"/>
+                <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" Foreground="{DynamicResource TextMutedBrush}"
+                           VerticalAlignment="Center" Margin="13,0,0,0" IsHitTestVisible="False"/>
+                <TextBlock Text="{l:T settings.search}" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"
+                           Margin="37,0,0,0" IsHitTestVisible="False"
+                           Visibility="{Binding Text, ElementName=SearchBox, Converter={StaticResource EmptyToVis}}"/>
+                <Button Style="{StaticResource IconButton}" Content="&#xE711;" FontFamily="{StaticResource IconFont}" FontSize="10"
+                        HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0" Padding="6"
+                        ToolTip="{l:T settings.search.clear}" Click="OnClearSearchClick"
+                        Visibility="{Binding Text, ElementName=SearchBox, Converter={StaticResource NotEmptyToVis}}"/>
+            </Grid>
+        </Border>
+
+        <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="22,22,22,4">
             <StackPanel>
+                <TextBlock x:Name="NoResults" Visibility="Collapsed" Foreground="{DynamicResource TextMutedBrush}" FontSize="14"
+                           HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Margin="0,40,0,40"/>
 
-                <Border Style="{StaticResource Card}">
-                    <StackPanel>
-                        <TextBlock Text="{l:T settings.general}" Style="{StaticResource SectionTitle}"/>
-                        <Grid Style="{StaticResource Row}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="230"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{l:T settings.language}" Style="{StaticResource FieldLabel}"/>
-                            <Border Grid.Column="1" Style="{StaticResource SegmentHost}">
-                                <StackPanel Orientation="Horizontal">
-                                    <RadioButton Style="{StaticResource Segment}" GroupName="Lang" Content="Español" IsChecked="{Binding IsSpanish}"/>
-                                    <RadioButton Style="{StaticResource Segment}" GroupName="Lang" Content="English" IsChecked="{Binding IsEnglish}"/>
-                                </StackPanel>
-                            </Border>
-                        </Grid>
-                        <Grid Style="{StaticResource Row}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="230"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{l:T settings.theme}" Style="{StaticResource FieldLabel}"/>
-                            <Border Grid.Column="1" Style="{StaticResource SegmentHost}">
-                                <StackPanel Orientation="Horizontal">
-                                    <RadioButton Style="{StaticResource Segment}" GroupName="Theme" Content="{l:T settings.theme.dark}"
-                                                 IsChecked="{Binding Theme, Converter={StaticResource EnumBool}, ConverterParameter=Dark}"/>
-                                    <RadioButton Style="{StaticResource Segment}" GroupName="Theme" Content="{l:T settings.theme.light}"
-                                                 IsChecked="{Binding Theme, Converter={StaticResource EnumBool}, ConverterParameter=Light}"/>
-                                </StackPanel>
-                            </Border>
-                        </Grid>
-                        <Grid Style="{StaticResource Row}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="230"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{l:T settings.accent}" Style="{StaticResource FieldLabel}"/>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                <RadioButton Style="{StaticResource SwatchRadio}" GroupName="Accent" Tag="#FF7EB6" ToolTip="{l:T settings.accent.pink}"
-                                             IsChecked="{Binding Accent, Converter={StaticResource EnumBool}, ConverterParameter=Pink}"/>
-                                <RadioButton Style="{StaticResource SwatchRadio}" GroupName="Accent" Tag="#B69CFF" ToolTip="{l:T settings.accent.purple}"
-                                             IsChecked="{Binding Accent, Converter={StaticResource EnumBool}, ConverterParameter=Purple}"/>
-                                <RadioButton Style="{StaticResource SwatchRadio}" GroupName="Accent" Tag="#4ADE80" ToolTip="{l:T settings.accent.green}"
-                                             IsChecked="{Binding Accent, Converter={StaticResource EnumBool}, ConverterParameter=Green}"/>
-                                <RadioButton Style="{StaticResource SwatchRadio}" GroupName="Accent" Tag="#5CC8FF" ToolTip="{l:T settings.accent.sky}"
-                                             IsChecked="{Binding Accent, Converter={StaticResource EnumBool}, ConverterParameter=SkyBlue}"/>
-                            </StackPanel>
-                        </Grid>
+                <StackPanel x:Name="SectionsHost">
 
-                        <Grid Style="{StaticResource Row}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="230"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{l:T settings.icon}" Style="{StaticResource FieldLabel}" VerticalAlignment="Top" Margin="0,8,0,0"/>
-                            <StackPanel Grid.Column="1">
-                                <StackPanel Orientation="Horizontal">
-                                    <Border Style="{StaticResource SegmentHost}">
-                                        <StackPanel Orientation="Horizontal">
-                                            <RadioButton Style="{StaticResource Segment}" GroupName="IconColor" Content="{l:T settings.icon.accent}"
-                                                         IsChecked="{Binding IconColor, Converter={StaticResource EnumBool}, ConverterParameter=Accent}"/>
-                                            <RadioButton Style="{StaticResource Segment}" GroupName="IconColor" Content="{l:T settings.icon.status}"
-                                                         IsChecked="{Binding IconColor, Converter={StaticResource EnumBool}, ConverterParameter=Status}"/>
-                                        </StackPanel>
-                                    </Border>
-                                    <Image Source="{Binding AccentIcon}" Width="30" Height="30" Margin="14,0,0,0" VerticalAlignment="Center"
-                                           RenderOptions.BitmapScalingMode="HighQuality"
-                                           Visibility="{Binding IsStatusIcon, Converter={StaticResource BoolToVisInverted}}"/>
-                                </StackPanel>
-                                <TextBlock Text="{l:T settings.icon.hint}" Style="{StaticResource Hint}" TextWrapping="Wrap"/>
-                                <ItemsControl ItemsSource="{Binding StatusExamples}" Margin="0,10,0,0" Focusable="False"
-                                              Visibility="{Binding IsStatusIcon, Converter={StaticResource BoolToVis}}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Grid Margin="0,0,0,8">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="40"/>
-                                                    <ColumnDefinition Width="*"/>
-                                                </Grid.ColumnDefinitions>
-                                                <Image Source="{Binding Icon}" Width="30" Height="30" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
-                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
-                                                    <TextBlock Text="{Binding Hint}" Foreground="{DynamicResource TextMutedBrush}" FontSize="12" TextWrapping="Wrap"/>
-                                                </StackPanel>
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
-                        </Grid>
-                        <Grid Style="{StaticResource Row}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="230"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{l:T settings.userName}" Style="{StaticResource FieldLabel}"/>
-                            <StackPanel Grid.Column="1">
-                                <TextBox Style="{StaticResource InputBox}" MaxLength="32" Text="{Binding UserName, UpdateSourceTrigger=PropertyChanged}"/>
-                                <TextBlock Text="{l:T settings.userName.hint}" Style="{StaticResource Hint}"/>
-                            </StackPanel>
-                        </Grid>
-                        <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.startWithWindows}" IsChecked="{Binding StartWithWindows}" Margin="0,0,0,12"/>
-                        <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.openEditorAfterSave}" IsChecked="{Binding OpenEditorAfterSave}" Margin="0,0,0,12"/>
-                        <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.overlay}" IsChecked="{Binding ShowOverlay}"/>
-                        <TextBlock Text="{l:T settings.overlay.hint}" Style="{StaticResource Hint}" Margin="46,4,0,0"/>
-                        <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.overlayInCaptures}" IsChecked="{Binding ShowOverlayInCaptures}"
-                                  IsEnabled="{Binding ShowOverlay}" Margin="46,10,0,0"/>
-                        <TextBlock Text="{l:T settings.overlayInCaptures.hint}" Style="{StaticResource Hint}" Margin="92,4,0,0"/>
-
-                        <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.updates}" IsChecked="{Binding CheckForUpdates}" Margin="0,16,0,0"
-                                  IsEnabled="{Binding UpdatesConfigured}"/>
-                        <StackPanel Orientation="Horizontal" Margin="46,6,0,0">
-                            <TextBlock Text="{Binding VersionText}" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
-                            <Button Content="{l:T settings.updates.check}" Padding="10,4" Margin="12,0,0,0" Click="OnCheckUpdatesClick"
-                                    IsEnabled="{Binding UpdatesConfigured}"/>
-                            <TextBlock Text="{Binding UpdateStatus}" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="12,0,0,0"
-                                       TextWrapping="Wrap" MaxWidth="300"/>
+                    <StackPanel Style="{StaticResource SettingsSection}">
+                        <StackPanel Style="{StaticResource SettingsSectionHeader}">
+                            <TextBlock Text="&#xE713;" Style="{StaticResource SettingsSectionIcon}"/>
+                            <TextBlock Text="{l:T settings.general}" Style="{StaticResource SettingsSectionTitle}"/>
                         </StackPanel>
 
-                        <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.reports}" IsChecked="{Binding SendErrorReports}" Margin="0,16,0,0"/>
-                        <TextBlock Text="{Binding ReportsHint}" Style="{StaticResource Hint}" Margin="46,4,0,0" TextWrapping="Wrap"/>
-                        <Button Style="{StaticResource LinkButton}" Content="{l:T settings.reports.open}" HorizontalAlignment="Left" Margin="46,4,0,0"
-                                Click="OnOpenReportsClick"/>
-                    </StackPanel>
-                </Border>
-
-                <Border Style="{StaticResource Card}">
-                    <StackPanel>
-                        <TextBlock Text="{l:T settings.recorder}" Style="{StaticResource SectionTitle}"/>
-                        <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.recorderEnabled}" IsChecked="{Binding RecorderEnabled}" Margin="0,0,0,16"/>
-
-                        <Grid Style="{StaticResource Row}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="230"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{l:T settings.hotkey}" Style="{StaticResource FieldLabel}"/>
-                            <StackPanel Grid.Column="1">
-                                <Button x:Name="HotkeyButton" Content="{Binding HotkeyDisplay}" HorizontalAlignment="Left" MinWidth="200"
-                                        FontWeight="SemiBold" Click="OnHotkeyClick" ToolTip="{l:T settings.hotkey.tip}"/>
-                                <TextBlock Text="{l:T settings.hotkey.tip}" Style="{StaticResource Hint}"/>
-                            </StackPanel>
-                        </Grid>
-
-                        <Grid Style="{StaticResource Row}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="230"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{l:T settings.timelapseHotkey}" Style="{StaticResource FieldLabel}"/>
-                            <StackPanel Grid.Column="1">
-                                <StackPanel Orientation="Horizontal">
-                                    <Button x:Name="TimelapseHotkeyButton" Content="{Binding TimelapseHotkeyDisplay}" MinWidth="200"
-                                            FontWeight="SemiBold" Click="OnTimelapseHotkeyClick" ToolTip="{l:T settings.timelapseHotkey.tip}"/>
-                                    <TextBlock Text="{l:T settings.timelapseSpeed}" Foreground="{DynamicResource TextMutedBrush}"
-                                               VerticalAlignment="Center" Margin="16,0,8,0"/>
-                                    <ComboBox ItemsSource="{Binding TimelapseSpeeds}" SelectedItem="{Binding TimelapseSpeed}" Width="90"
-                                              ItemStringFormat="{}{0}×" ToolTip="{l:T settings.timelapseSpeed.tip}"/>
-                                </StackPanel>
-                                <TextBlock Text="{l:T settings.timelapseHotkey.tip}" Style="{StaticResource Hint}"/>
-                            </StackPanel>
-                        </Grid>
-
-                        <Grid Style="{StaticResource Row}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="230"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="60"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{l:T settings.secondsBefore}" Style="{StaticResource FieldLabel}"/>
-                            <Slider Grid.Column="1" Minimum="5" Maximum="300" SmallChange="5" LargeChange="15" TickFrequency="5"
-                                    IsSnapToTickEnabled="True" Value="{Binding SecondsBefore}" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="2" Text="{Binding SecondsBeforeText}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                       FontWeight="SemiBold" Typography.NumeralAlignment="Tabular"/>
-                        </Grid>
-
-                        <Grid Style="{StaticResource Row}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="230"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="60"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{l:T settings.secondsAfter}" Style="{StaticResource FieldLabel}"/>
-                            <Slider Grid.Column="1" Minimum="0" Maximum="60" SmallChange="1" LargeChange="5" TickFrequency="1"
-                                    IsSnapToTickEnabled="True" Value="{Binding SecondsAfter}" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="2" Text="{Binding SecondsAfterText}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                       FontWeight="SemiBold" Typography.NumeralAlignment="Tabular"/>
-                        </Grid>
-
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="230"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{l:T settings.clipsFolder}" Style="{StaticResource FieldLabel}"/>
-                            <TextBox Grid.Column="1" Style="{StaticResource InputBox}" Text="{Binding ClipsFolder, UpdateSourceTrigger=LostFocus}"/>
-                            <Button Grid.Column="2" Content="{l:T common.browse}" Margin="8,0,0,0" Click="OnBrowseFolderClick"/>
-                        </Grid>
-                    </StackPanel>
-                </Border>
-
-                <Border Style="{StaticResource Card}">
-                    <StackPanel>
-                        <TextBlock Text="{l:T settings.video}" Style="{StaticResource SectionTitle}"/>
-                        <StackPanel Margin="0,0,0,16">
-                            <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.autoGameFocus}" IsChecked="{Binding AutoGameFocus}"/>
-                            <TextBlock Text="{l:T settings.autoGameFocus.hint}" Style="{StaticResource Hint}" Margin="46,4,0,0"/>
-                        </StackPanel>
-                        <Grid Style="{StaticResource Row}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="230"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{l:T settings.resolution}" Style="{StaticResource FieldLabel}"/>
-                            <Border Grid.Column="1" Style="{StaticResource SegmentHost}">
-                                <StackPanel Orientation="Horizontal">
-                                    <RadioButton Style="{StaticResource Segment}" GroupName="Res" Content="{l:T settings.resolution.native}"
-                                                 IsChecked="{Binding Resolution, Converter={StaticResource EnumBool}, ConverterParameter=Native}"/>
-                                    <RadioButton Style="{StaticResource Segment}" GroupName="Res" Content="1440p"
-                                                 IsChecked="{Binding Resolution, Converter={StaticResource EnumBool}, ConverterParameter=P1440}"/>
-                                    <RadioButton Style="{StaticResource Segment}" GroupName="Res" Content="1080p"
-                                                 IsChecked="{Binding Resolution, Converter={StaticResource EnumBool}, ConverterParameter=P1080}"/>
-                                    <RadioButton Style="{StaticResource Segment}" GroupName="Res" Content="720p"
-                                                 IsChecked="{Binding Resolution, Converter={StaticResource EnumBool}, ConverterParameter=P720}"/>
-                                </StackPanel>
-                            </Border>
-                        </Grid>
-                        <Grid Style="{StaticResource Row}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="230"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{l:T settings.fps}" Style="{StaticResource FieldLabel}"/>
-                            <Border Grid.Column="1" Style="{StaticResource SegmentHost}">
-                                <StackPanel Orientation="Horizontal">
-                                    <RadioButton Style="{StaticResource Segment}" GroupName="Fps" Content="30" IsChecked="{Binding Fps30}"/>
-                                    <RadioButton Style="{StaticResource Segment}" GroupName="Fps" Content="60" IsChecked="{Binding Fps60}"/>
-                                </StackPanel>
-                            </Border>
-                        </Grid>
-                        <Grid Style="{StaticResource Row}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="230"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{l:T settings.quality}" Style="{StaticResource FieldLabel}"/>
-                            <Border Grid.Column="1" Style="{StaticResource SegmentHost}">
-                                <StackPanel Orientation="Horizontal">
-                                    <RadioButton Style="{StaticResource Segment}" GroupName="Q" Content="{l:T editor.quality.high}"
-                                                 IsChecked="{Binding Quality, Converter={StaticResource EnumBool}, ConverterParameter=High}"/>
-                                    <RadioButton Style="{StaticResource Segment}" GroupName="Q" Content="{l:T editor.quality.normal}"
-                                                 IsChecked="{Binding Quality, Converter={StaticResource EnumBool}, ConverterParameter=Normal}"/>
-                                    <RadioButton Style="{StaticResource Segment}" GroupName="Q" Content="{l:T editor.quality.light}"
-                                                 IsChecked="{Binding Quality, Converter={StaticResource EnumBool}, ConverterParameter=Light}"/>
-                                </StackPanel>
-                            </Border>
-                        </Grid>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="230"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{l:T settings.encoder}" Style="{StaticResource FieldLabel}"/>
-                            <StackPanel Grid.Column="1">
-                                <Border Style="{StaticResource SegmentHost}">
+                        <Border Style="{StaticResource SettingTile}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="220"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{l:T settings.language}" Style="{StaticResource FieldLabel}"/>
+                                <Border Grid.Column="1" Style="{StaticResource SegmentHost}">
                                     <StackPanel Orientation="Horizontal">
-                                        <RadioButton Style="{StaticResource Segment}" GroupName="Enc" Content="{l:T settings.encoder.auto}"
-                                                     IsChecked="{Binding Encoder, Converter={StaticResource EnumBool}, ConverterParameter=Auto}"/>
-                                        <RadioButton Style="{StaticResource Segment}" GroupName="Enc" Content="{l:T settings.encoder.cpu}"
-                                                     IsChecked="{Binding Encoder, Converter={StaticResource EnumBool}, ConverterParameter=Cpu}"/>
+                                        <RadioButton Style="{StaticResource Segment}" GroupName="Lang" Content="Español" IsChecked="{Binding IsSpanish}"/>
+                                        <RadioButton Style="{StaticResource Segment}" GroupName="Lang" Content="English" IsChecked="{Binding IsEnglish}"/>
                                     </StackPanel>
                                 </Border>
-                                <TextBlock Text="{Binding EncoderInfo}" Style="{StaticResource Hint}"/>
+                            </Grid>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingTile}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="220"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{l:T settings.theme}" Style="{StaticResource FieldLabel}"/>
+                                <Border Grid.Column="1" Style="{StaticResource SegmentHost}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Style="{StaticResource Segment}" GroupName="Theme" Content="{l:T settings.theme.dark}"
+                                                     IsChecked="{Binding Theme, Converter={StaticResource EnumBool}, ConverterParameter=Dark}"/>
+                                        <RadioButton Style="{StaticResource Segment}" GroupName="Theme" Content="{l:T settings.theme.light}"
+                                                     IsChecked="{Binding Theme, Converter={StaticResource EnumBool}, ConverterParameter=Light}"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingTile}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="220"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{l:T settings.accent}" Style="{StaticResource FieldLabel}"/>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                    <RadioButton Style="{StaticResource SwatchRadio}" GroupName="Accent" Tag="#FF7EB6" ToolTip="{l:T settings.accent.pink}"
+                                                 IsChecked="{Binding Accent, Converter={StaticResource EnumBool}, ConverterParameter=Pink}"/>
+                                    <RadioButton Style="{StaticResource SwatchRadio}" GroupName="Accent" Tag="#B69CFF" ToolTip="{l:T settings.accent.purple}"
+                                                 IsChecked="{Binding Accent, Converter={StaticResource EnumBool}, ConverterParameter=Purple}"/>
+                                    <RadioButton Style="{StaticResource SwatchRadio}" GroupName="Accent" Tag="#4ADE80" ToolTip="{l:T settings.accent.green}"
+                                                 IsChecked="{Binding Accent, Converter={StaticResource EnumBool}, ConverterParameter=Green}"/>
+                                    <RadioButton Style="{StaticResource SwatchRadio}" GroupName="Accent" Tag="#5CC8FF" ToolTip="{l:T settings.accent.sky}"
+                                                 IsChecked="{Binding Accent, Converter={StaticResource EnumBool}, ConverterParameter=SkyBlue}"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingTile}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="220"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{l:T settings.icon}" Style="{StaticResource FieldLabel}" VerticalAlignment="Top" Margin="0,8,0,0"/>
+                                <StackPanel Grid.Column="1">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Style="{StaticResource SegmentHost}">
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton Style="{StaticResource Segment}" GroupName="IconColor" Content="{l:T settings.icon.accent}"
+                                                             IsChecked="{Binding IconColor, Converter={StaticResource EnumBool}, ConverterParameter=Accent}"/>
+                                                <RadioButton Style="{StaticResource Segment}" GroupName="IconColor" Content="{l:T settings.icon.status}"
+                                                             IsChecked="{Binding IconColor, Converter={StaticResource EnumBool}, ConverterParameter=Status}"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <Image Source="{Binding AccentIcon}" Width="30" Height="30" Margin="14,0,0,0" VerticalAlignment="Center"
+                                               RenderOptions.BitmapScalingMode="HighQuality"
+                                               Visibility="{Binding IsStatusIcon, Converter={StaticResource BoolToVisInverted}}"/>
+                                    </StackPanel>
+                                    <TextBlock Text="{l:T settings.icon.hint}" Style="{StaticResource Hint}"/>
+                                    <ItemsControl ItemsSource="{Binding StatusExamples}" Margin="0,10,0,0" Focusable="False"
+                                                  Visibility="{Binding IsStatusIcon, Converter={StaticResource BoolToVis}}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,0,0,8">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="40"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Image Source="{Binding Icon}" Width="30" Height="30" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
+                                                        <TextBlock Text="{Binding Hint}" Foreground="{DynamicResource TextMutedBrush}" FontSize="12" TextWrapping="Wrap"/>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingTile}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="220"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{l:T settings.userName}" Style="{StaticResource FieldLabel}" VerticalAlignment="Top" Margin="0,8,0,0"/>
+                                <StackPanel Grid.Column="1">
+                                    <TextBox Style="{StaticResource InputBox}" MaxLength="32" Text="{Binding UserName, UpdateSourceTrigger=PropertyChanged}"/>
+                                    <TextBlock Text="{l:T settings.userName.hint}" Style="{StaticResource Hint}"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingTile}">
+                            <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.startWithWindows}" IsChecked="{Binding StartWithWindows}"/>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingTile}">
+                            <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.openEditorAfterSave}" IsChecked="{Binding OpenEditorAfterSave}"/>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingTile}">
+                            <StackPanel>
+                                <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.overlay}" IsChecked="{Binding ShowOverlay}"/>
+                                <TextBlock Text="{l:T settings.overlay.hint}" Style="{StaticResource Hint}" Margin="46,4,0,0"/>
+                                <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.overlayInCaptures}" IsChecked="{Binding ShowOverlayInCaptures}"
+                                          IsEnabled="{Binding ShowOverlay}" Margin="46,14,0,0"/>
+                                <TextBlock Text="{l:T settings.overlayInCaptures.hint}" Style="{StaticResource Hint}" Margin="92,4,0,0"/>
                             </StackPanel>
-                        </Grid>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingTile}">
+                            <StackPanel>
+                                <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.updates}" IsChecked="{Binding CheckForUpdates}"
+                                          IsEnabled="{Binding UpdatesConfigured}"/>
+                                <StackPanel Orientation="Horizontal" Margin="46,8,0,0">
+                                    <TextBlock Text="{Binding VersionText}" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
+                                    <Button Content="{l:T settings.updates.check}" Padding="10,4" Margin="12,0,0,0" Click="OnCheckUpdatesClick"
+                                            IsEnabled="{Binding UpdatesConfigured}"/>
+                                    <TextBlock Text="{Binding UpdateStatus}" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="12,0,0,0"
+                                               TextWrapping="Wrap" MaxWidth="300"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingTile}">
+                            <StackPanel>
+                                <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.reports}" IsChecked="{Binding SendErrorReports}"/>
+                                <TextBlock Text="{Binding ReportsHint}" Style="{StaticResource Hint}" Margin="46,4,0,0" TextWrapping="Wrap"/>
+                                <Button Style="{StaticResource LinkButton}" Content="{l:T settings.reports.open}" HorizontalAlignment="Left" Margin="46,6,0,0"
+                                        Click="OnOpenReportsClick"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
-                </Border>
 
-                <Border Style="{StaticResource Card}">
-                    <StackPanel>
-                        <TextBlock Text="{l:T settings.audio}" Style="{StaticResource SectionTitle}"/>
+                    <StackPanel Style="{StaticResource SettingsSection}">
+                        <StackPanel Style="{StaticResource SettingsSectionHeader}">
+                            <TextBlock Text="&#xE7C8;" Style="{StaticResource SettingsSectionIcon}"/>
+                            <TextBlock Text="{l:T settings.recorder}" Style="{StaticResource SettingsSectionTitle}"/>
+                        </StackPanel>
 
-                        <Grid Margin="0,0,0,6">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="230"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{l:T settings.pcAudio}" Style="{StaticResource FieldLabel}"/>
-                            <Border Grid.Column="1" Style="{StaticResource SegmentHost}">
-                                <StackPanel Orientation="Horizontal">
-                                    <RadioButton Style="{StaticResource Segment}" GroupName="PcAudio" Content="{l:T settings.pcAudio.desktop}" IsChecked="{Binding PcAudioDesktop}"/>
-                                    <RadioButton Style="{StaticResource Segment}" GroupName="PcAudio" Content="{l:T settings.pcAudio.game}" IsChecked="{Binding PcAudioGame}"
-                                                 IsEnabled="{Binding AutoGameFocus}"/>
+                        <Border Style="{StaticResource SettingTile}">
+                            <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.recorderEnabled}" IsChecked="{Binding RecorderEnabled}"/>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingTile}" Tag="{l:T settings.keywords.hotkey}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="220"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{l:T settings.hotkey}" Style="{StaticResource FieldLabel}" VerticalAlignment="Top" Margin="0,8,0,0"/>
+                                <StackPanel Grid.Column="1">
+                                    <Button x:Name="HotkeyButton" Content="{Binding HotkeyDisplay}" HorizontalAlignment="Left" MinWidth="200"
+                                            FontWeight="SemiBold" Click="OnHotkeyClick" LostKeyboardFocus="OnHotkeyLostFocus"
+                                            ToolTip="{l:T settings.hotkey.tip}"/>
+                                    <TextBlock Text="{Binding HotkeyError}" Style="{StaticResource FieldError}"
+                                               Visibility="{Binding HotkeyError, Converter={StaticResource NotEmptyToVis}}"/>
+                                    <TextBlock Text="{l:T settings.hotkey.tip}" Style="{StaticResource Hint}"/>
                                 </StackPanel>
-                            </Border>
-                        </Grid>
-                        <TextBlock Text="{l:T settings.pcAudio.hint}" Style="{StaticResource Hint}" Margin="230,0,0,16"/>
+                            </Grid>
+                        </Border>
 
-                        <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.desktopAudio}" IsChecked="{Binding CaptureDesktopAudio}" Margin="0,0,0,10"
-                                  IsEnabled="{Binding IsDesktopAudioMode}"/>
-                        <Grid Style="{StaticResource Row}" IsEnabled="{Binding CaptureDesktopAudio}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="180"/>
-                                <ColumnDefinition Width="56"/>
-                            </Grid.ColumnDefinitions>
-                            <ComboBox ItemsSource="{Binding DesktopDevices}" DisplayMemberPath="Name" SelectedValuePath="Id"
-                                      SelectedValue="{Binding DesktopAudioDevice}" IsEnabled="{Binding IsDesktopAudioMode}"/>
-                            <Slider Grid.Column="1" Minimum="0" Maximum="3" SmallChange="0.05" LargeChange="0.1" Margin="14,0,8,0"
-                                    Value="{Binding DesktopVolume}" VerticalAlignment="Center" ToolTip="{l:T settings.volume}"/>
-                            <TextBlock Grid.Column="2" Text="{Binding DesktopVolumeText}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource TextMutedBrush}" Typography.NumeralAlignment="Tabular"/>
-                        </Grid>
+                        <Border Style="{StaticResource SettingTile}" Tag="{l:T settings.keywords.clipLength}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="220"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{l:T settings.clipLength}" Style="{StaticResource FieldLabel}" VerticalAlignment="Top" Margin="0,8,0,0"/>
+                                <StackPanel Grid.Column="1">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ComboBox x:Name="ClipLengthBox" Width="180" ItemsSource="{Binding ClipLengths}" DisplayMemberPath="Name"
+                                                  SelectedItem="{Binding SelectedClipLength}" SelectionChanged="OnClipLengthChanged"/>
+                                        <StackPanel Orientation="Horizontal" Margin="12,0,0,0"
+                                                    Visibility="{Binding IsCustomClipLength, Converter={StaticResource BoolToVis}}">
+                                            <TextBox x:Name="CustomLengthBox" Style="{StaticResource InputBox}" Width="80" MaxLength="4"
+                                                     Text="{Binding CustomClipSeconds, UpdateSourceTrigger=LostFocus}"
+                                                     PreviewTextInput="OnDigitsOnly" KeyDown="OnCustomLengthKeyDown"/>
+                                            <TextBlock Text="{l:T settings.clipLength.unit}" Foreground="{DynamicResource TextMutedBrush}"
+                                                       VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding ClipLengthRange}" Style="{StaticResource Hint}"
+                                               Visibility="{Binding IsCustomClipLength, Converter={StaticResource BoolToVis}}"/>
+                                    <TextBlock Text="{l:T settings.clipLength.hint}" Style="{StaticResource Hint}"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
 
-                        <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.microphone}" IsChecked="{Binding CaptureMicrophone}" Margin="0,4,0,10"/>
-                        <Grid IsEnabled="{Binding CaptureMicrophone}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="180"/>
-                                <ColumnDefinition Width="56"/>
-                            </Grid.ColumnDefinitions>
-                            <ComboBox ItemsSource="{Binding Microphones}" DisplayMemberPath="Name" SelectedValuePath="Id"
-                                      SelectedValue="{Binding MicrophoneDevice}"/>
-                            <Slider Grid.Column="1" Minimum="0" Maximum="3" SmallChange="0.05" LargeChange="0.1" Margin="14,0,8,0"
-                                    Value="{Binding MicrophoneVolume}" VerticalAlignment="Center" ToolTip="{l:T settings.volume}"/>
-                            <TextBlock Grid.Column="2" Text="{Binding MicrophoneVolumeText}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource TextMutedBrush}" Typography.NumeralAlignment="Tabular"/>
-                        </Grid>
+                        <Border Style="{StaticResource SettingTile}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="220"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="60"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{l:T settings.secondsAfter}" Style="{StaticResource FieldLabel}"/>
+                                <Slider Grid.Column="1" Minimum="0" Maximum="60" SmallChange="1" LargeChange="5" TickFrequency="1"
+                                        IsSnapToTickEnabled="True" Value="{Binding SecondsAfter}" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="2" Text="{Binding SecondsAfterText}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                           FontWeight="SemiBold" Typography.NumeralAlignment="Tabular"/>
+                            </Grid>
+                        </Border>
 
-                        <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.discord}" IsChecked="{Binding CaptureDiscord}" Margin="0,18,0,10"/>
-                        <Grid IsEnabled="{Binding CaptureDiscord}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="180"/>
-                                <ColumnDefinition Width="56"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{l:T settings.discord.hint}" Style="{StaticResource Hint}" Margin="0" VerticalAlignment="Center"/>
-                            <Slider Grid.Column="1" Minimum="0" Maximum="3" SmallChange="0.05" LargeChange="0.1" Margin="14,0,8,0"
-                                    Value="{Binding DiscordVolume}" VerticalAlignment="Center" ToolTip="{l:T settings.volume}"/>
-                            <TextBlock Grid.Column="2" Text="{Binding DiscordVolumeText}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource TextMutedBrush}" Typography.NumeralAlignment="Tabular"/>
-                        </Grid>
+                        <Border Style="{StaticResource SettingTile}" Tag="{l:T settings.keywords.hotkey}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="220"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{l:T settings.timelapseHotkey}" Style="{StaticResource FieldLabel}" VerticalAlignment="Top" Margin="0,8,0,0"/>
+                                <StackPanel Grid.Column="1">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button x:Name="TimelapseHotkeyButton" Content="{Binding TimelapseHotkeyDisplay}" MinWidth="200"
+                                                FontWeight="SemiBold" Click="OnTimelapseHotkeyClick" LostKeyboardFocus="OnHotkeyLostFocus"
+                                                ToolTip="{l:T settings.timelapseHotkey.tip}"/>
+                                        <TextBlock Text="{l:T settings.timelapseSpeed}" Foreground="{DynamicResource TextMutedBrush}"
+                                                   VerticalAlignment="Center" Margin="16,0,8,0"/>
+                                        <ComboBox ItemsSource="{Binding TimelapseSpeeds}" SelectedItem="{Binding TimelapseSpeed}" Width="90"
+                                                  ItemStringFormat="{}{0}×" ToolTip="{l:T settings.timelapseSpeed.tip}"/>
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding TimelapseHotkeyError}" Style="{StaticResource FieldError}"
+                                               Visibility="{Binding TimelapseHotkeyError, Converter={StaticResource NotEmptyToVis}}"/>
+                                    <TextBlock Text="{l:T settings.timelapseHotkey.tip}" Style="{StaticResource Hint}"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingTile}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="220"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{l:T settings.clipsFolder}" Style="{StaticResource FieldLabel}"/>
+                                <TextBox Grid.Column="1" Style="{StaticResource InputBox}" Text="{Binding ClipsFolder, UpdateSourceTrigger=LostFocus}"/>
+                                <Button Grid.Column="2" Content="{l:T common.browse}" Margin="8,0,0,0" Click="OnBrowseFolderClick"/>
+                            </Grid>
+                        </Border>
                     </StackPanel>
-                </Border>
 
-                <Border Style="{StaticResource Card}">
-                    <StackPanel>
-                        <TextBlock Text="{l:T settings.sounds}" Style="{StaticResource SectionTitle}"/>
-                        <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.playStartupSound}" IsChecked="{Binding PlayStartupSound}" Margin="0,0,0,14"/>
-                        <StackPanel IsEnabled="{Binding PlayStartupSound}">
-                            <Grid Style="{StaticResource Row}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="230"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="{l:T settings.soundStartup}" Style="{StaticResource FieldLabel}"/>
-                                <TextBlock Grid.Column="1" Text="{Binding StartupSoundText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                           Foreground="{DynamicResource TextMutedBrush}"/>
-                                <StackPanel Grid.Column="2" Orientation="Horizontal">
-                                    <Button Content="{l:T settings.test}" Tag="startup" Click="OnTestSoundClick"/>
-                                    <Button Content="{l:T common.browse}" Tag="startup" Click="OnBrowseSoundClick" Margin="8,0,0,0"/>
-                                    <Button Content="{l:T settings.reset}" Tag="startup" Click="OnResetSoundClick" Margin="8,0,0,0"/>
-                                </StackPanel>
-                            </Grid>
+                    <StackPanel Style="{StaticResource SettingsSection}">
+                        <StackPanel Style="{StaticResource SettingsSectionHeader}">
+                            <TextBlock Text="&#xE714;" Style="{StaticResource SettingsSectionIcon}"/>
+                            <TextBlock Text="{l:T settings.video}" Style="{StaticResource SettingsSectionTitle}"/>
                         </StackPanel>
-                        <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.playSounds}" IsChecked="{Binding PlaySounds}" Margin="0,4,0,14"/>
 
-                        <StackPanel IsEnabled="{Binding PlaySounds}">
-                            <Grid Style="{StaticResource Row}">
+                        <Border Style="{StaticResource SettingTile}">
+                            <StackPanel>
+                                <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.autoGameFocus}" IsChecked="{Binding AutoGameFocus}"/>
+                                <TextBlock Text="{l:T settings.autoGameFocus.hint}" Style="{StaticResource Hint}" Margin="46,4,0,0"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingTile}">
+                            <Grid>
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="230"/>
+                                    <ColumnDefinition Width="220"/>
                                     <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="{l:T settings.soundStart}" Style="{StaticResource FieldLabel}"/>
-                                <TextBlock Grid.Column="1" Text="{Binding StartSoundText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                           Foreground="{DynamicResource TextMutedBrush}"/>
-                                <StackPanel Grid.Column="2" Orientation="Horizontal">
-                                    <Button Content="{l:T settings.test}" Tag="start" Click="OnTestSoundClick"/>
-                                    <Button Content="{l:T common.browse}" Tag="start" Click="OnBrowseSoundClick" Margin="8,0,0,0"/>
-                                    <Button Content="{l:T settings.reset}" Tag="start" Click="OnResetSoundClick" Margin="8,0,0,0"/>
+                                <TextBlock Text="{l:T settings.resolution}" Style="{StaticResource FieldLabel}"/>
+                                <Border Grid.Column="1" Style="{StaticResource SegmentHost}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Style="{StaticResource Segment}" GroupName="Res" Content="{l:T settings.resolution.native}"
+                                                     IsChecked="{Binding Resolution, Converter={StaticResource EnumBool}, ConverterParameter=Native}"/>
+                                        <RadioButton Style="{StaticResource Segment}" GroupName="Res" Content="1440p"
+                                                     IsChecked="{Binding Resolution, Converter={StaticResource EnumBool}, ConverterParameter=P1440}"/>
+                                        <RadioButton Style="{StaticResource Segment}" GroupName="Res" Content="1080p"
+                                                     IsChecked="{Binding Resolution, Converter={StaticResource EnumBool}, ConverterParameter=P1080}"/>
+                                        <RadioButton Style="{StaticResource Segment}" GroupName="Res" Content="720p"
+                                                     IsChecked="{Binding Resolution, Converter={StaticResource EnumBool}, ConverterParameter=P720}"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingTile}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="220"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{l:T settings.fps}" Style="{StaticResource FieldLabel}"/>
+                                <Border Grid.Column="1" Style="{StaticResource SegmentHost}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Style="{StaticResource Segment}" GroupName="Fps" Content="30" IsChecked="{Binding Fps30}"/>
+                                        <RadioButton Style="{StaticResource Segment}" GroupName="Fps" Content="60" IsChecked="{Binding Fps60}"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingTile}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="220"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{l:T settings.quality}" Style="{StaticResource FieldLabel}"/>
+                                <Border Grid.Column="1" Style="{StaticResource SegmentHost}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Style="{StaticResource Segment}" GroupName="Q" Content="{l:T editor.quality.high}"
+                                                     IsChecked="{Binding Quality, Converter={StaticResource EnumBool}, ConverterParameter=High}"/>
+                                        <RadioButton Style="{StaticResource Segment}" GroupName="Q" Content="{l:T editor.quality.normal}"
+                                                     IsChecked="{Binding Quality, Converter={StaticResource EnumBool}, ConverterParameter=Normal}"/>
+                                        <RadioButton Style="{StaticResource Segment}" GroupName="Q" Content="{l:T editor.quality.light}"
+                                                     IsChecked="{Binding Quality, Converter={StaticResource EnumBool}, ConverterParameter=Light}"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingTile}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="220"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{l:T settings.encoder}" Style="{StaticResource FieldLabel}" VerticalAlignment="Top" Margin="0,8,0,0"/>
+                                <StackPanel Grid.Column="1">
+                                    <Border Style="{StaticResource SegmentHost}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton Style="{StaticResource Segment}" GroupName="Enc" Content="{l:T settings.encoder.auto}"
+                                                         IsChecked="{Binding Encoder, Converter={StaticResource EnumBool}, ConverterParameter=Auto}"/>
+                                            <RadioButton Style="{StaticResource Segment}" GroupName="Enc" Content="{l:T settings.encoder.cpu}"
+                                                         IsChecked="{Binding Encoder, Converter={StaticResource EnumBool}, ConverterParameter=Cpu}"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <TextBlock Text="{Binding EncoderInfo}" Style="{StaticResource Hint}"
+                                               Visibility="{Binding EncoderInfo, Converter={StaticResource NotEmptyToVis}}"/>
                                 </StackPanel>
                             </Grid>
-                            <Grid Style="{StaticResource Row}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="230"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="{l:T settings.soundSaved}" Style="{StaticResource FieldLabel}"/>
-                                <TextBlock Grid.Column="1" Text="{Binding SavedSoundText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                           Foreground="{DynamicResource TextMutedBrush}"/>
-                                <StackPanel Grid.Column="2" Orientation="Horizontal">
-                                    <Button Content="{l:T settings.test}" Tag="saved" Click="OnTestSoundClick"/>
-                                    <Button Content="{l:T common.browse}" Tag="saved" Click="OnBrowseSoundClick" Margin="8,0,0,0"/>
-                                    <Button Content="{l:T settings.reset}" Tag="saved" Click="OnResetSoundClick" Margin="8,0,0,0"/>
-                                </StackPanel>
-                            </Grid>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingTile}" Tag="{l:T settings.keywords.autoQuality}">
+                            <StackPanel>
+                                <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.autoQuality}" IsChecked="{Binding AutoAdjustQuality}"/>
+                                <TextBlock Text="{l:T settings.autoQuality.hint}" Style="{StaticResource Hint}" Margin="46,4,0,0"/>
+                                <TextBlock Text="{Binding AutoQualityStatus}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="46,8,0,0"
+                                           Visibility="{Binding AutoQualityStatus, Converter={StaticResource NotEmptyToVis}}"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Style="{StaticResource SettingsSection}">
+                        <StackPanel Style="{StaticResource SettingsSectionHeader}">
+                            <TextBlock Text="&#xE767;" Style="{StaticResource SettingsSectionIcon}"/>
+                            <TextBlock Text="{l:T settings.audio}" Style="{StaticResource SettingsSectionTitle}"/>
                         </StackPanel>
+
+                        <Border Style="{StaticResource SettingTile}">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="220"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{l:T settings.pcAudio}" Style="{StaticResource FieldLabel}"/>
+                                    <Border Grid.Column="1" Style="{StaticResource SegmentHost}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <RadioButton Style="{StaticResource Segment}" GroupName="PcAudio" Content="{l:T settings.pcAudio.desktop}" IsChecked="{Binding PcAudioDesktop}"/>
+                                            <RadioButton Style="{StaticResource Segment}" GroupName="PcAudio" Content="{l:T settings.pcAudio.game}" IsChecked="{Binding PcAudioGame}"
+                                                         IsEnabled="{Binding AutoGameFocus}"/>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                                <TextBlock Text="{l:T settings.pcAudio.hint}" Style="{StaticResource Hint}" Margin="220,8,0,0"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingTile}">
+                            <StackPanel>
+                                <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.desktopAudio}" IsChecked="{Binding CaptureDesktopAudio}"
+                                          IsEnabled="{Binding IsDesktopAudioMode}"/>
+                                <Grid IsEnabled="{Binding CaptureDesktopAudio}" Margin="0,12,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="180"/>
+                                        <ColumnDefinition Width="56"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ComboBox ItemsSource="{Binding DesktopDevices}" DisplayMemberPath="Name" SelectedValuePath="Id"
+                                              SelectedValue="{Binding DesktopAudioDevice}" IsEnabled="{Binding IsDesktopAudioMode}"/>
+                                    <Slider Grid.Column="1" Minimum="0" Maximum="3" SmallChange="0.05" LargeChange="0.1" Margin="14,0,8,0"
+                                            Value="{Binding DesktopVolume}" VerticalAlignment="Center" ToolTip="{l:T settings.volume}"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding DesktopVolumeText}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextMutedBrush}" Typography.NumeralAlignment="Tabular"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingTile}">
+                            <StackPanel>
+                                <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.microphone}" IsChecked="{Binding CaptureMicrophone}"/>
+                                <Grid IsEnabled="{Binding CaptureMicrophone}" Margin="0,12,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="180"/>
+                                        <ColumnDefinition Width="56"/>
+                                    </Grid.ColumnDefinitions>
+                                    <ComboBox ItemsSource="{Binding Microphones}" DisplayMemberPath="Name" SelectedValuePath="Id"
+                                              SelectedValue="{Binding MicrophoneDevice}"/>
+                                    <Slider Grid.Column="1" Minimum="0" Maximum="3" SmallChange="0.05" LargeChange="0.1" Margin="14,0,8,0"
+                                            Value="{Binding MicrophoneVolume}" VerticalAlignment="Center" ToolTip="{l:T settings.volume}"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding MicrophoneVolumeText}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextMutedBrush}" Typography.NumeralAlignment="Tabular"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingTile}">
+                            <StackPanel>
+                                <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.discord}" IsChecked="{Binding CaptureDiscord}"/>
+                                <Grid IsEnabled="{Binding CaptureDiscord}" Margin="0,12,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="180"/>
+                                        <ColumnDefinition Width="56"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{l:T settings.discord.hint}" Style="{StaticResource Hint}" Margin="0" VerticalAlignment="Center"/>
+                                    <Slider Grid.Column="1" Minimum="0" Maximum="3" SmallChange="0.05" LargeChange="0.1" Margin="14,0,8,0"
+                                            Value="{Binding DiscordVolume}" VerticalAlignment="Center" ToolTip="{l:T settings.volume}"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding DiscordVolumeText}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource TextMutedBrush}" Typography.NumeralAlignment="Tabular"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel Style="{StaticResource SettingsSection}">
+                        <StackPanel Style="{StaticResource SettingsSectionHeader}">
+                            <TextBlock Text="&#xE8D6;" Style="{StaticResource SettingsSectionIcon}"/>
+                            <TextBlock Text="{l:T settings.sounds}" Style="{StaticResource SettingsSectionTitle}"/>
+                        </StackPanel>
+
+                        <Border Style="{StaticResource SettingTile}" Tag="{l:T settings.keywords.sounds}">
+                            <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.playSounds}" IsChecked="{Binding PlaySounds}"/>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingTile}" Tag="{l:T settings.keywords.sounds}" IsEnabled="{Binding PlaySounds}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="220"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="{l:T settings.soundStart}" Style="{StaticResource FieldLabel}"/>
+                                    <TextBlock Text="{l:T settings.soundStart.hint}" Style="{StaticResource Hint}"/>
+                                </StackPanel>
+                                <ComboBox Grid.Column="1" ItemsSource="{Binding StartSound.Options}" DisplayMemberPath="Name"
+                                          SelectedItem="{Binding StartSound.Selected}" VerticalAlignment="Center"/>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center">
+                                    <Button Content="{l:T settings.test}" Tag="{Binding StartSound}" Click="OnTestSoundClick"/>
+                                    <Button Content="{l:T common.browse}" Tag="{Binding StartSound}" Click="OnBrowseSoundClick" Margin="8,0,0,0"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingTile}" Tag="{l:T settings.keywords.sounds}" IsEnabled="{Binding PlaySounds}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="220"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="{l:T settings.soundSaved}" Style="{StaticResource FieldLabel}"/>
+                                    <TextBlock Text="{l:T settings.soundSaved.hint}" Style="{StaticResource Hint}"/>
+                                </StackPanel>
+                                <ComboBox Grid.Column="1" ItemsSource="{Binding SavedSound.Options}" DisplayMemberPath="Name"
+                                          SelectedItem="{Binding SavedSound.Selected}" VerticalAlignment="Center"/>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center">
+                                    <Button Content="{l:T settings.test}" Tag="{Binding SavedSound}" Click="OnTestSoundClick"/>
+                                    <Button Content="{l:T common.browse}" Tag="{Binding SavedSound}" Click="OnBrowseSoundClick" Margin="8,0,0,0"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingTile}" Tag="{l:T settings.keywords.sounds}">
+                            <StackPanel>
+                                <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.playStartupSound}" IsChecked="{Binding PlayStartupSound}"/>
+                                <Grid IsEnabled="{Binding PlayStartupSound}" Margin="0,14,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="220"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{l:T settings.soundStartup}" Style="{StaticResource FieldLabel}"/>
+                                    <ComboBox Grid.Column="1" ItemsSource="{Binding StartupSound.Options}" DisplayMemberPath="Name"
+                                              SelectedItem="{Binding StartupSound.Selected}" VerticalAlignment="Center"/>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="10,0,0,0" VerticalAlignment="Center">
+                                        <Button Content="{l:T settings.test}" Tag="{Binding StartupSound}" Click="OnTestSoundClick"/>
+                                        <Button Content="{l:T common.browse}" Tag="{Binding StartupSound}" Click="OnBrowseSoundClick" Margin="8,0,0,0"/>
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingTile}" Tag="{l:T settings.keywords.sounds}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="220"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="60"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{l:T settings.volume}" Style="{StaticResource FieldLabel}"/>
+                                <Slider Grid.Column="1" Minimum="0" Maximum="1" SmallChange="0.05" LargeChange="0.1" Value="{Binding SoundVolume}" VerticalAlignment="Center"/>
+                                <TextBlock Grid.Column="2" Text="{Binding SoundVolumeText}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextMutedBrush}" Typography.NumeralAlignment="Tabular"/>
+                            </Grid>
+                        </Border>
+
                         <TextBlock Text="{Binding SoundError}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap"
-                                   Margin="0,-4,0,12" Visibility="{Binding SoundError, Converter={StaticResource NotEmptyToVis}}"/>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="230"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="60"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{l:T settings.volume}" Style="{StaticResource FieldLabel}"/>
-                            <Slider Grid.Column="1" Minimum="0" Maximum="1" SmallChange="0.05" LargeChange="0.1" Value="{Binding SoundVolume}" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="2" Text="{Binding SoundVolumeText}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                       Foreground="{DynamicResource TextMutedBrush}" Typography.NumeralAlignment="Tabular"/>
-                        </Grid>
+                                   Margin="4,4,0,0" Visibility="{Binding SoundError, Converter={StaticResource NotEmptyToVis}}"/>
                     </StackPanel>
-                </Border>
 
-                <Border Style="{StaticResource Card}">
-                    <StackPanel>
-                        <TextBlock Text="{l:T settings.storage}" Style="{StaticResource SectionTitle}"/>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="230"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="70"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{l:T settings.storageLimit}" Style="{StaticResource FieldLabel}"/>
-                            <Slider Grid.Column="1" Minimum="0" Maximum="500" SmallChange="5" LargeChange="25" TickFrequency="5"
-                                    IsSnapToTickEnabled="True" Value="{Binding StorageLimitGb}" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="2" Text="{Binding StorageLimitText}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                       FontWeight="SemiBold" Typography.NumeralAlignment="Tabular"/>
-                        </Grid>
-                        <TextBlock Text="{l:T settings.storageLimit.hint}" Style="{StaticResource Hint}"/>
+                    <StackPanel Style="{StaticResource SettingsSection}">
+                        <StackPanel Style="{StaticResource SettingsSectionHeader}">
+                            <TextBlock Text="&#xEDA2;" Style="{StaticResource SettingsSectionIcon}"/>
+                            <TextBlock Text="{l:T settings.storage}" Style="{StaticResource SettingsSectionTitle}"/>
+                        </StackPanel>
+
+                        <Border Style="{StaticResource SettingTile}">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="220"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="70"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{l:T settings.storageLimit}" Style="{StaticResource FieldLabel}"/>
+                                    <Slider Grid.Column="1" Minimum="0" Maximum="500" SmallChange="5" LargeChange="25" TickFrequency="5"
+                                            IsSnapToTickEnabled="True" Value="{Binding StorageLimitGb}" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding StorageLimitText}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                               FontWeight="SemiBold" Typography.NumeralAlignment="Tabular"/>
+                                </Grid>
+                                <TextBlock Text="{l:T settings.storageLimit.hint}" Style="{StaticResource Hint}" Margin="220,6,0,0"/>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
-                </Border>
+                </StackPanel>
             </StackPanel>
         </ScrollViewer>
 
-        <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,1,0,0" Padding="22,14">
+        <Border Grid.Row="2" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,1,0,0" Padding="22,14">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
