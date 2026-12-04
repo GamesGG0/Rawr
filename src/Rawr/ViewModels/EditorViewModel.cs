@@ -42,6 +42,7 @@ public sealed class EditorViewModel : ObservableObject
     private string _encoderText = string.Empty;
     private bool _sendToRecycleBin = true;
     private string? _playerError;
+    private bool _isLoadingClip;
     private string? _statusText;
     private bool _statusIsError;
     private string? _statusPath;
@@ -291,6 +292,8 @@ public sealed class EditorViewModel : ObservableObject
     public bool SendToRecycleBin { get => _sendToRecycleBin; set => Set(ref _sendToRecycleBin, value); }
 
     public string? PlayerError { get => _playerError; set => Set(ref _playerError, value); }
+
+    public bool IsLoadingClip { get => _isLoadingClip; set => Set(ref _isLoadingClip, value); }
 
     public bool CanExport => HasFile && Overlay == OverlayMode.None && OutPoint - InPoint >= MinSelection - 1e-9
                              && (!HasEdits || Edits.Segments(InPoint, OutPoint).Count > 0);

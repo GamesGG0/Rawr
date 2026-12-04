@@ -72,6 +72,14 @@ public partial class EditorView
 
             if (TryNumber(Get("--debug-wait"), out var wait)) await Task.Delay(TimeSpan.FromMilliseconds(wait));
 
+            if (Get("--debug-open-next") is { } next)
+            {
+                Log.Info("DEBUG opening the next clip");
+                await OpenFileAsync(next);
+                await Task.Delay(4000);
+                Log.Info($"DEBUG next clip loading={_vm.IsLoadingClip}");
+            }
+
             if (args.Contains("--debug-save-clip") && App.Instance.Recorder is { } saver)
             {
                 var saved = new TaskCompletionSource<string?>();

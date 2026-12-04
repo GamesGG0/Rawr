@@ -83,6 +83,13 @@ public sealed class ClipsService
             return item;
         }).ToList();
 
+        var missing = _all.Where(i => i.Source is null).ToList();
+        if (missing.Count > 0)
+        {
+            var sources = await Task.Run(() => missing.Select(i => ClipSourceStore.Read(i.FilePath)).ToList());
+            for (var i = 0; i < missing.Count; i++) missing[i].Source ??= sources[i];
+        }
+
         var present = _all.ToHashSet();
         _withThumbnail.RemoveWhere(item => !present.Contains(item));
         IsLoaded = true;

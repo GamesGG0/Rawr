@@ -96,6 +96,13 @@
                                    Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" Margin="0,6,0,0"/>
                     </StackPanel>
 
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
+                                Visibility="{Binding IsLoadingClip, Converter={StaticResource BoolToVis}}">
+                        <ProgressBar IsIndeterminate="True" Width="180" Height="4" HorizontalAlignment="Center"/>
+                        <TextBlock Text="{l:T editor.loading}" Foreground="{DynamicResource TextMutedBrush}"
+                                   HorizontalAlignment="Center" Margin="0,12,0,0"/>
+                    </StackPanel>
+
                     <TextBlock Text="{Binding PlayerError}" Foreground="{DynamicResource TextMutedBrush}"
                                TextWrapping="Wrap" TextAlignment="Center" MaxWidth="520"
                                VerticalAlignment="Center" HorizontalAlignment="Center"

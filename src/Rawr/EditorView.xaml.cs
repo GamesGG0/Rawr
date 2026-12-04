@@ -218,6 +218,7 @@ public partial class EditorView : UserControl
         if (_ffprobe is null) return;
 
         _opening = true;
+        SetLoading(true);
         try
         {
             MediaInfo info;
@@ -228,12 +229,14 @@ public partial class EditorView : UserControl
             catch (Exception ex)
             {
                 Log.Error($"Could not probe {path}", ex);
+                SetLoading(false);
                 _vm.ShowError(Loc.T("msg.openFailed"), ex.Message);
                 return;
             }
 
             if (info.Duration <= 0 || (info.Video is null && info.AudioTracks.Count == 0))
             {
+                SetLoading(false);
                 _vm.ShowError(Loc.T("msg.openFailed"), Loc.T("msg.noStreams"));
                 return;
             }
@@ -261,6 +264,10 @@ public partial class EditorView : UserControl
                 player.SetPaused(true);
                 player.Load(path);
             }
+            else
+            {
+                SetLoading(false);
+            }
 
             UpdateVideoVisibility();
             Log.Info($"Opened {path}: {info.Duration:0.00}s, {info.AudioTracks.Count} audio track(s), video={info.Video?.Codec}");
@@ -276,6 +283,18 @@ public partial class EditorView : UserControl
         {
             _opening = false;
         }
+    }
+
+    private int _loadingGeneration;
+
+    private async void SetLoading(bool loading)
+    {
+        var generation = ++_loadingGeneration;
+        _vm.IsLoadingClip = loading;
+        UpdateVideoVisibility();
+        if (!loading) return;
+        await Task.Delay(TimeSpan.FromSeconds(15));
+        if (generation == _loadingGeneration && _vm.IsLoadingClip) SetLoading(false);
     }
 
     private async Task LoadWaveformsAsync(MediaInfo info, CancellationToken ct)
@@ -345,10 +364,19 @@ public partial class EditorView : UserControl
             var completed = await Task.WhenAny(_hostHandle.Task, Task.Delay(TimeSpan.FromSeconds(5)));
             if (completed != _hostHandle.Task) throw new TimeoutException("The video window was not created in time.");
 
-            var player = new MpvPlayer(_hostHandle.Task.Result, Dispatcher);
+            var handle = _hostHandle.Task.Result;
+            var player = await Task.Run(() => new MpvPlayer(handle, Dispatcher));
             player.PositionChanged += OnPlayerPositionChanged;
             player.PauseChanged += paused => _vm.IsPlaying = !paused;
-            player.PlaybackError += message => _vm.ShowStatus(Loc.F("msg.playbackFailed", message), isError: true);
+            player.PlaybackError += message =>
+            {
+                SetLoading(false);
+                _vm.ShowStatus(Loc.F("msg.playbackFailed", message), isError: true);
+            };
+            player.Ready += () =>
+            {
+                if (_vm.IsLoadingClip) SetLoading(false);
+            };
             _player = player;
             _vm.PlayerError = null;
             return player;
@@ -402,7 +430,7 @@ public partial class EditorView : UserControl
 
     private void UpdateVideoVisibility()
     {
-        var show = _vm.HasFile && _player is not null && _vm.Overlay == OverlayMode.None;
+        var show = _vm.HasFile && _player is not null && _vm.Overlay == OverlayMode.None && !_vm.IsLoadingClip;
         VideoHost.Visibility = show ? Visibility.Visible : Visibility.Hidden;
     }
 

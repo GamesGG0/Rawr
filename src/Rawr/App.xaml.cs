@@ -97,6 +97,17 @@ public partial class App : Application
             }
         }
 
+        if (args.Contains("--debug-ui-stalls"))
+        {
+            var last = Stopwatch.StartNew();
+            var heartbeat = new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Input, (_, _) =>
+            {
+                if (last.ElapsedMilliseconds > 250) Log.Info($"DEBUG UI stalled for {last.ElapsedMilliseconds} ms");
+                last.Restart();
+            }, Dispatcher);
+            heartbeat.Start();
+        }
+
         if (args.Contains("--debug-medal-scan"))
         {
             _ = Task.Run(() =>

@@ -55,6 +55,10 @@ public sealed class MpvPlayer : IDisposable
             ("volume-max", "200"),
         ];
         foreach (var (name, value) in options) SetOption(name, value);
+#if DEBUG
+        var hwdec = Array.IndexOf(Environment.GetCommandLineArgs(), "--debug-hwdec");
+        if (hwdec > 0 && hwdec + 1 < Environment.GetCommandLineArgs().Length) SetOption("hwdec", Environment.GetCommandLineArgs()[hwdec + 1]);
+#endif
 
         MpvNative.mpv_request_log_messages(_ctx, "warn");
         var init = MpvNative.mpv_initialize(_ctx);
@@ -78,6 +82,8 @@ public sealed class MpvPlayer : IDisposable
     public event Action<bool>? PauseChanged;
 
     public event Action? FileLoaded;
+
+    public event Action? Ready;
 
     public event Action<string>? PlaybackError;
 
@@ -183,6 +189,9 @@ public sealed class MpvPlayer : IDisposable
                     break;
                 case MpvEventId.FileLoaded:
                     Post(() => FileLoaded?.Invoke());
+                    break;
+                case MpvEventId.PlaybackRestart:
+                    Post(() => Ready?.Invoke());
                     break;
                 case MpvEventId.EndFile when ev.Data != IntPtr.Zero:
                     var end = Marshal.PtrToStructure<MpvEventEndFile>(ev.Data);
