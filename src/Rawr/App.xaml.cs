@@ -97,6 +97,25 @@ public partial class App : Application
             }
         }
 
+        if (args.Contains("--debug-medal-scan"))
+        {
+            _ = Task.Run(() =>
+            {
+                var scan = Core.Import.MedalImport.Scan(Core.Import.MedalImport.FindDatabases());
+                Log.Info($"DEBUG medal: {scan.Clips.Count} clips, {scan.Clips.Count(c => c.Title is not null)} titled, " +
+                         $"{scan.Clips.Count(c => c.Favorite)} favorites, folders: {string.Join(", ", scan.Folders)}");
+                foreach (var group in scan.Clips.GroupBy(c => c.Game ?? "(screen)").OrderByDescending(g => g.Count()))
+                {
+                    Log.Info($"DEBUG medal game {group.Key}: {group.Count()}");
+                }
+
+                foreach (var clip in scan.Clips.Where(c => c.Title is not null).Take(5))
+                {
+                    Log.Info($"DEBUG medal titled: {clip.Created:yyyy-MM-dd HH:mm} {clip.Game} \"{clip.Title}\" {Path.GetFileName(clip.Path)}");
+                }
+            });
+        }
+
         if (Arg(args, "--debug-update-prepare") is { } fakeInstall)
         {
             _ = Task.Run(async () =>

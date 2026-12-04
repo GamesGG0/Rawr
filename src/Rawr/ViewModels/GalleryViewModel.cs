@@ -28,6 +28,7 @@ public sealed class ClipItemViewModel(ClipFile file) : ObservableObject
         set
         {
             if (!Set(ref _source, value)) return;
+            OnPropertyChanged(nameof(Name));
             OnPropertyChanged(nameof(HasSource));
             OnPropertyChanged(nameof(SourceIcon));
             OnPropertyChanged(nameof(SourceGlyph));
@@ -55,7 +56,7 @@ public sealed class ClipItemViewModel(ClipFile file) : ObservableObject
 
     public string FilePath => File.FilePath;
 
-    public string Name => File.Name;
+    public string Name => Source?.Title ?? File.Name;
 
     public ImageSource? Thumbnail { get => _thumbnail; set => Set(ref _thumbnail, value); }
 

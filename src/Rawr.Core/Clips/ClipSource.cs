@@ -10,7 +10,7 @@ public enum ClipSourceKind
     Window,
 }
 
-public sealed record ClipSource(ClipSourceKind Kind, string Name, string? ExePath = null);
+public sealed record ClipSource(ClipSourceKind Kind, string Name, string? ExePath = null, string? Title = null);
 
 public static class ClipSourceStore
 {

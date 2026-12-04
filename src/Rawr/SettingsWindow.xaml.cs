@@ -21,6 +21,7 @@ public partial class SettingsWindow : Window
         var app = App.Instance;
         _vm = new SettingsViewModel(app.Settings, app.HotkeyText);
         DataContext = _vm;
+        RefreshLinkedFolders();
 
         var recorder = app.Recorder;
         _vm.DesktopDevices = SettingsViewModel.WithDefault(
@@ -143,6 +144,24 @@ public partial class SettingsWindow : Window
             ? Loc.T(App.Instance.Updates.LastChecked is null ? "settings.updates.failed" : "settings.updates.none")
             : Loc.F("settings.updates.found", update.Version.ToString(3));
         if (update is not null) await App.Instance.InstallUpdateAsync();
+    }
+
+    private void RefreshLinkedFolders() => LinkedFolders.ItemsSource = App.Instance.Settings.LinkedClipFolders.ToList();
+
+    private void OnImportClick(object sender, RoutedEventArgs e)
+    {
+        new ImportWindow { Owner = this }.ShowDialog();
+        RefreshLinkedFolders();
+    }
+
+    private async void OnUnlinkClick(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not string folder) return;
+        var settings = App.Instance.Settings;
+        settings.LinkedClipFolders.RemoveAll(f => string.Equals(f, folder, StringComparison.OrdinalIgnoreCase));
+        settings.Save();
+        RefreshLinkedFolders();
+        await App.Instance.Clips.RefreshAsync();
     }
 
     private void OnOpenReportsClick(object sender, RoutedEventArgs e)

@@ -54,6 +54,8 @@ public sealed class AppSettings
 
     public List<string> Favorites { get; set; } = [];
 
+    public List<string> LinkedClipFolders { get; set; } = [];
+
     public Streak.StreakData Streak { get; set; } = new();
 
     public static string DefaultPath { get; } = Path.Combine(AppPaths.Roaming, "settings.json");

@@ -58,6 +58,7 @@ A small card in the top-left corner that never steals focus and, by default, **s
 - All clips in the folder as cards with a thumbnail, duration, date ("5 min ago") and size. It also opens with a double click on the tray icon.
 - Search by name, sort by newest / oldest / largest, total size against the storage limit.
 - Click to edit, or click the name to rename the clip; on hover, *Show in folder* and *Move to Recycle Bin*.
+- **Import from other programs** (Settings → Import clips from other programs): reads Medal's library (titles, games, capture dates and favorites) or any folder of videos (subfolders become the game). The clips can be moved into Rawr's folder, renamed after their title or game and date, optionally deleting the old program's thumbnails and empty folders; or they can stay where they are and show up in Rawr next to its own clips.
 - Refreshes by itself when a clip is saved or the folder changes. Thumbnails are generated once and kept in `%LOCALAPPDATA%\Kiisum!\Rawr\thumbs`.
 - **Virtualized**: only visible rows exist, thumbnails are created when a card scrolls into view and at most 120 stay in memory. With 300 clips: ~105 MB when opened and ~140 MB after scrolling through all of them (previously 182 MB and 233 MB, growing with every clip).
 

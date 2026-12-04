@@ -22,12 +22,12 @@ public static class ClipLibrary
 
     public static string ThumbnailDirectory { get; set; } = DefaultThumbnailDirectory;
 
-    public static IReadOnlyList<ClipFile> Scan(string folder)
+    public static IReadOnlyList<ClipFile> Scan(string folder, bool recursive = false)
     {
         if (!Directory.Exists(folder)) return [];
         try
         {
-            return new DirectoryInfo(folder).EnumerateFiles()
+            return new DirectoryInfo(folder).EnumerateFiles("*", recursive ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly)
                 .Where(f => ClipExtensions.Contains(f.Extension) && !IsTemporary(f.Name))
                 .Select(f => new ClipFile(f.FullName, Path.GetFileNameWithoutExtension(f.Name), f.CreationTime, f.Length))
                 .OrderByDescending(c => c.Created)

@@ -427,6 +427,15 @@ public partial class ShellWindow : Window
             Core.Diagnostics.Log.Info($"DEBUG gallery scrolled to the end: {clips.All.Count(c => c.VisibleCount > 0)} cards realized, {clips.ThumbnailsInMemory} thumbnails in memory");
         }
 
+        if (Get("--debug-import-screenshot") is { } importShot)
+        {
+            var import = new ImportWindow { Owner = this };
+            import.Show();
+            await Task.Delay(int.TryParse(Get("--debug-import-wait"), out var importWait) ? importWait : 4000);
+            EditorView.CaptureWindow(import, importShot);
+            import.Close();
+        }
+
         if (Get("--debug-shell-screenshot") is { } shot)
         {
             SetWindowDisplayAffinity(new WindowInteropHelper(this).Handle, WdaNone);

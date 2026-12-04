@@ -25,6 +25,8 @@ public sealed class ClipsService
     private readonly DispatcherTimer _refreshTimer;
     private List<ClipItemViewModel> _all = [];
     private FileSystemWatcher? _watcher;
+    private readonly List<FileSystemWatcher> _linkedWatchers = [];
+    private string _linkedKey = string.Empty;
     private string _folder = string.Empty;
     private long _clock;
 
@@ -63,7 +65,15 @@ public sealed class ClipsService
         var folder = _settings.Recorder.ResolvedClipsFolder;
         if (!string.Equals(folder, _folder, StringComparison.OrdinalIgnoreCase)) Watch(folder);
 
-        var clips = await Task.Run(() => ClipLibrary.Scan(folder));
+        var linked = _settings.LinkedClipFolders
+            .Where(f => !string.Equals(f, folder, StringComparison.OrdinalIgnoreCase) && Directory.Exists(f))
+            .ToList();
+        WatchLinked(linked);
+        var clips = await Task.Run(() => ClipLibrary.Scan(folder)
+            .Concat(linked.SelectMany(f => ClipLibrary.Scan(f, recursive: true)))
+            .DistinctBy(c => c.FilePath.ToLowerInvariant())
+            .OrderByDescending(c => c.Created)
+            .ToList());
         var existing = _all.ToDictionary(i => (i.FilePath.ToLowerInvariant(), i.File.Size));
         var favorites = new HashSet<string>(_settings.Favorites, StringComparer.OrdinalIgnoreCase);
         _all = clips.Select(c =>
@@ -114,7 +124,11 @@ public sealed class ClipsService
 
         try
         {
-            await Task.Run(() => File.Move(item.FilePath, target));
+            await Task.Run(() =>
+            {
+                File.Move(item.FilePath, target);
+                if (item.Source is { Title: not null } titled) ClipSourceStore.Write(target, titled with { Title = null });
+            });
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -229,6 +243,42 @@ public sealed class ClipsService
         bitmap.EndInit();
         bitmap.Freeze();
         return bitmap;
+    }
+
+    private void WatchLinked(IReadOnlyList<string> folders)
+    {
+        var key = string.Join('|', folders).ToLowerInvariant();
+        if (key == _linkedKey) return;
+        _linkedKey = key;
+        foreach (var watcher in _linkedWatchers) watcher.Dispose();
+        _linkedWatchers.Clear();
+        foreach (var folder in folders)
+        {
+            try
+            {
+                var watcher = new FileSystemWatcher(folder) { IncludeSubdirectories = true, EnableRaisingEvents = true };
+                FileSystemEventHandler changed = (_, _) => Application.Current.Dispatcher.InvokeAsync(ScheduleRefresh);
+                watcher.Created += changed;
+                watcher.Deleted += changed;
+                watcher.Renamed += (_, _) => Application.Current.Dispatcher.InvokeAsync(ScheduleRefresh);
+                _linkedWatchers.Add(watcher);
+            }
+            catch (Exception ex) when (ex is IOException or ArgumentException)
+            {
+                Log.Warn($"Could not watch {folder}: {ex.Message}");
+            }
+        }
+    }
+
+    public void AddFavorites(IEnumerable<string> paths)
+    {
+        var known = new HashSet<string>(_settings.Favorites, StringComparer.OrdinalIgnoreCase);
+        foreach (var path in paths)
+        {
+            if (known.Add(path)) _settings.Favorites.Add(path);
+        }
+
+        _settings.Save();
     }
 
     private void Watch(string folder)
