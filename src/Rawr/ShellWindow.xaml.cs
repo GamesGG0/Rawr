@@ -79,7 +79,8 @@ public partial class ShellWindow : Window
         EditorHost.Visibility = Visibility.Collapsed;
         MainLayout.Visibility = Visibility.Visible;
         Title = "Rawr";
-        Navigate(_page);
+        UpdatePageTitle();
+        UpdateCaptureExclusion();
     }
 
     public void Navigate(ShellPage page)
@@ -425,6 +426,28 @@ public partial class ShellWindow : Window
             await WaitForVisibleThumbnails();
             await Task.Delay(500);
             Core.Diagnostics.Log.Info($"DEBUG gallery scrolled to the end: {clips.All.Count(c => c.VisibleCount > 0)} cards realized, {clips.ThumbnailsInMemory} thumbnails in memory");
+        }
+
+        if (args.Contains("--debug-gallery-reopen"))
+        {
+            Navigate(ShellPage.Clips);
+            await Task.Delay(2000);
+        }
+
+        if (args.Contains("--debug-gallery-reopen") && PageHost.Content is ClipsView gallery && gallery.Scroller is { } list)
+        {
+            list.ScrollToVerticalOffset(list.ScrollableHeight / 2);
+            await Task.Delay(500);
+            var before = list.VerticalOffset;
+            ShowEditor(App.Instance.Clips.All[App.Instance.Clips.All.Count / 2].FilePath);
+            await Task.Delay(2500);
+            CloseEditor();
+            await Task.Delay(800);
+            var afterEditor = (PageHost.Content as ClipsView)?.Scroller?.VerticalOffset;
+            await App.Instance.Clips.RefreshAsync();
+            await Task.Delay(800);
+            var afterRefresh = (PageHost.Content as ClipsView)?.Scroller?.VerticalOffset;
+            Core.Diagnostics.Log.Info($"DEBUG gallery offset {before:0} -> after editor {afterEditor:0} -> after refresh {afterRefresh:0} (same view: {ReferenceEquals(PageHost.Content, gallery)})");
         }
 
         if (Get("--debug-import-screenshot") is { } importShot)

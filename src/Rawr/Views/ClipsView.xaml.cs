@@ -48,7 +48,13 @@ public partial class ClipsView : UserControl
     {
         var clips = App.Instance.Clips;
         var list = FavoritesOnly ? clips.Favorites : clips.All;
+        var scroller = Scroller;
+        var offset = scroller?.VerticalOffset ?? 0;
         _vm.SetClips(list);
+        if (scroller is not null && offset > 0)
+        {
+            Dispatcher.BeginInvoke(() => scroller.ScrollToVerticalOffset(offset), System.Windows.Threading.DispatcherPriority.Loaded);
+        }
 
         var settings = App.Instance.Settings.Recorder;
         var limit = ClipStorage.GigabytesToBytes(settings.StorageLimitGb);
