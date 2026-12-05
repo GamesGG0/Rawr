@@ -207,7 +207,9 @@ public sealed partial class ReplayRecorder : IDisposable
         if (options.Screens.Count == 0)
         {
             var primary = Own(MonitorCapture.FromPrimary("Screen"));
-            _screenItems.Add(scene.AddSource(primary, item => item.SetBounds(ScaleInner, options.BaseWidth, options.BaseHeight)));
+            var primaryItem = scene.AddSource(primary, item => item.SetBounds(ScaleInner, options.BaseWidth, options.BaseHeight));
+            _screenItems.Add(primaryItem);
+            PreferBorderlessCapture(primary, primaryItem);
             return;
         }
 
@@ -231,11 +233,13 @@ public sealed partial class ReplayRecorder : IDisposable
                 ? Own(MonitorCapture.FromPrimary(name))
                 : Own(MonitorCapture.FromMonitor(info, true));
             if (info is null) Log.Warn($"Screen {placement.DeviceName} not found; recording the main screen instead");
-            _screenItems.Add(scene.AddSource(capture, item =>
+            var screenItem = scene.AddSource(capture, item =>
             {
                 item.SetBounds(ScaleInner, placement.Width, placement.Height);
                 item.SetPosition(placement.X, placement.Y);
-            }));
+            });
+            _screenItems.Add(screenItem);
+            PreferBorderlessCapture(capture, screenItem);
         }
 
         Log.Info($"Recording {options.Screens.Count} screen(s): " +
@@ -248,6 +252,7 @@ public sealed partial class ReplayRecorder : IDisposable
         {
             if (_scene is null) return;
             foreach (var item in _screenItems) item.SetVisible(visible);
+            if (visible) CheckBorderlessCapture();
         }
     }
 
@@ -560,6 +565,7 @@ public sealed partial class ReplayRecorder : IDisposable
             }
 
             RestartPreview();
+            CheckBorderlessCapture();
             Log.Info($"Replay buffer started: {options.BaseWidth}x{options.BaseHeight} -> {options.Width}x{options.Height}@{options.Fps}, " +
                      $"{options.BufferSeconds}s, {EncoderDescription}");
         }
@@ -614,6 +620,7 @@ public sealed partial class ReplayRecorder : IDisposable
         _windowMode = false;
         _windowGame = null;
         _screenItems.Clear();
+        lock (_sessionLock) _borderless.Clear();
         if (_obs is not null)
         {
             for (uint channel = 0; channel <= 3; channel++) Obs.ClearOutputSource(channel);

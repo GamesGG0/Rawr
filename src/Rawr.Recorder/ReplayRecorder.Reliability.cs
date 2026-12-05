@@ -35,6 +35,7 @@ public sealed partial class ReplayRecorder
         _windowItem?.SetVisible(_windowMode && (!useMonitor || Options?.GameAudioOnly == true));
         if (useMonitor == _usingGameMonitor) return;
         _usingGameMonitor = useMonitor;
+        if (useMonitor) CheckBorderlessCapture();
         Log.Info(useMonitor
             ? $"Fullscreen game in front: recording its screen {_gameMonitorName} (every frame, unlike window capture)"
             : _windowMode ? "Game windowed or in the background: recording its window" : "Game screen capture off");
@@ -59,6 +60,7 @@ public sealed partial class ReplayRecorder
                 item.SetVisible(false);
             });
             _gameMonitor = capture;
+            PreferBorderlessCapture(capture, _gameMonitorItem);
             _gameMonitorFor = deviceName;
             RestackTop();
         }
@@ -71,6 +73,7 @@ public sealed partial class ReplayRecorder
 
     private void RemoveGameMonitor()
     {
+        lock (_sessionLock) _borderless.RemoveAll(b => ReferenceEquals(b.Capture, _gameMonitor));
         try
         {
             _gameMonitorItem?.Remove();
