@@ -20,6 +20,26 @@ internal static unsafe partial class ObsNative
 
     public static bool DisableAudioMonitoring() => obs_set_audio_monitoring_device("None", "rawr-no-monitoring");
 
+    [LibraryImport("RTWorkQ")]
+    private static partial int RtwqStartup();
+
+    private static bool _workQueuesStarted;
+
+    public static void StartAudioWorkQueues()
+    {
+        if (_workQueuesStarted) return;
+        try
+        {
+            var result = RtwqStartup();
+            _workQueuesStarted = result >= 0;
+            if (!_workQueuesStarted) Log.Warn($"Could not start the audio work queues: 0x{result:X8}");
+        }
+        catch (Exception ex) when (ex is EntryPointNotFoundException or DllNotFoundException)
+        {
+            Log.Warn($"Could not start the audio work queues: {ex.Message}");
+        }
+    }
+
     [LibraryImport("obs")]
     private static partial void obs_set_ui_task_handler(delegate* unmanaged[Cdecl]<IntPtr, IntPtr, byte, void> handler);
 

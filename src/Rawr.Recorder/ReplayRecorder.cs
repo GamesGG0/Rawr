@@ -390,6 +390,7 @@ public sealed partial class ReplayRecorder : IDisposable
         try
         {
             if (Directory.Exists(hookAnchor)) Environment.CurrentDirectory = hookAnchor;
+            ObsNative.StartAudioWorkQueues();
 
             _obs = Obs.Initialize(config => config
                 .WithDataPath(Path.Combine(runtime, "data", "libobs"))
