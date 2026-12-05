@@ -18,6 +18,9 @@ public sealed class SettingsViewModel : ObservableObject
     private string _hotkey;
     private bool _capturingHotkey;
     private string _timelapseHotkey = string.Empty;
+    private string _longHotkey = string.Empty;
+    private bool _capturingLongHotkey;
+    private string? _longHotkeyError;
     private bool _capturingTimelapseHotkey;
     private string _encoderInfo = string.Empty;
     private IReadOnlyList<DeviceOption> _desktopDevices = [];
@@ -52,6 +55,9 @@ public sealed class SettingsViewModel : ObservableObject
         _sendErrorReports = settings.SendErrorReports;
         Recorder = settings.Recorder.Clone();
         _hotkey = hotkeyText;
+        _longHotkey = Services.HotkeyGesture.TryParse(settings.Recorder.LongRecordingHotkey, out var hold)
+            ? hold.ToString()
+            : settings.Recorder.LongRecordingHotkey;
         _timelapseHotkey = Services.HotkeyGesture.TryParse(settings.Recorder.TimelapseHotkey, out var lapse)
             ? lapse.ToString()
             : settings.Recorder.TimelapseHotkey;
@@ -219,6 +225,51 @@ public sealed class SettingsViewModel : ObservableObject
     }
 
     public string TimelapseHotkeyDisplay => CapturingTimelapseHotkey ? Loc.T("settings.hotkey.press") : TimelapseHotkey;
+
+    public bool LongRecordingEnabled
+    {
+        get => Recorder.LongRecordingEnabled;
+        set
+        {
+            Recorder.LongRecordingEnabled = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string LongHotkey
+    {
+        get => _longHotkey;
+        set
+        {
+            if (Set(ref _longHotkey, value)) OnPropertyChanged(nameof(LongHotkeyDisplay));
+        }
+    }
+
+    public bool CapturingLongHotkey
+    {
+        get => _capturingLongHotkey;
+        set
+        {
+            if (Set(ref _capturingLongHotkey, value)) OnPropertyChanged(nameof(LongHotkeyDisplay));
+        }
+    }
+
+    public string LongHotkeyDisplay => CapturingLongHotkey ? Loc.T("settings.hotkey.press") : LongHotkey;
+
+    public string? LongHotkeyError { get => _longHotkeyError; set => Set(ref _longHotkeyError, value); }
+
+    public double LongHoldSeconds
+    {
+        get => Recorder.LongRecordingHoldSeconds;
+        set
+        {
+            Recorder.LongRecordingHoldSeconds = Math.Clamp(Math.Round(value * 2) / 2, 0.5, 10);
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(LongHoldText));
+        }
+    }
+
+    public string LongHoldText => string.Create(Loc.Instance.Culture, $"{Recorder.LongRecordingHoldSeconds:0.#} s");
 
     public IReadOnlyList<int> TimelapseSpeeds { get; } = Core.Clips.TimelapseFile.Speeds;
 
@@ -563,6 +614,7 @@ public sealed class SettingsViewModel : ObservableObject
         settings.SendErrorReports = _sendErrorReports;
         Recorder.Hotkey = Hotkey;
         Recorder.TimelapseHotkey = TimelapseHotkey;
+        Recorder.LongRecordingHotkey = LongHotkey;
         (Recorder.StartSound, Recorder.StartSoundPath) = (StartSound.Preset, StartSound.CustomPath);
         (Recorder.SavedSound, Recorder.SavedSoundPath) = (SavedSound.Preset, SavedSound.CustomPath);
         (Recorder.StartupSound, Recorder.StartupSoundPath) = (StartupSound.Preset, StartupSound.CustomPath);
@@ -601,6 +653,8 @@ public sealed class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(ReportsHint));
         OnPropertyChanged(nameof(HotkeyDisplay));
         OnPropertyChanged(nameof(TimelapseHotkeyDisplay));
+        OnPropertyChanged(nameof(LongHotkeyDisplay));
+        OnPropertyChanged(nameof(LongHoldText));
         foreach (var slot in SoundSlots) slot.RefreshNames();
         foreach (var length in ClipLengths) length.Refresh();
         OnPropertyChanged(nameof(ClipLengthRange));

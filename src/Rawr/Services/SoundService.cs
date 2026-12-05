@@ -35,6 +35,13 @@ public sealed class SoundService
             File.WriteAllBytes(DefaultPath(ClipSound.Start), Synthesize([(880, 0.06), (1320, 0.09)]));
             File.WriteAllBytes(DefaultPath(ClipSound.Saved), Synthesize([(660, 0.07), (880, 0.07), (1320, 0.16)]));
             File.WriteAllBytes(DefaultPath(ClipSound.Startup), Synthesize([(587.33, 0.11), (880, 0.11), (1174.66, 0.34)], 0.14));
+            foreach (var name in BundledSounds)
+            {
+                using var bundled = typeof(SoundService).Assembly.GetManifestResourceStream($"Rawr.Sounds.{name}");
+                if (bundled is null) continue;
+                using var file = File.Create(Path.Combine(SoundDirectory, name));
+                bundled.CopyTo(file);
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -71,7 +78,7 @@ public sealed class SoundService
     public async void Play(ClipSound sound, SoundPreset preset, string? customPath, double volume)
     {
         if (preset == SoundPreset.None) return;
-        var path = DefaultPath(sound);
+        var path = PathOf(preset, sound);
         if (preset == SoundPreset.Custom && !string.IsNullOrWhiteSpace(customPath) && File.Exists(customPath))
         {
             try
@@ -112,6 +119,19 @@ public sealed class SoundService
         player.Close();
         _playing.Remove(player);
     }
+
+    private static readonly string[] BundledSounds = ["devs-pick-clip.wav", "devs-pick-saved.wav", "devs-pick-startup.wav"];
+
+    public static string PathOf(SoundPreset preset, ClipSound slot) => preset switch
+    {
+        SoundPreset.ChimeClip => DefaultPath(ClipSound.Start),
+        SoundPreset.ChimeSaved => DefaultPath(ClipSound.Saved),
+        SoundPreset.ChimeStartup => DefaultPath(ClipSound.Startup),
+        SoundPreset.DevsPickClip => Path.Combine(SoundDirectory, "devs-pick-clip.wav"),
+        SoundPreset.DevsPickSaved => Path.Combine(SoundDirectory, "devs-pick-saved.wav"),
+        SoundPreset.DevsPickStartup => Path.Combine(SoundDirectory, "devs-pick-startup.wav"),
+        _ => DefaultPath(slot),
+    };
 
     private static byte[] Synthesize((double Frequency, double Seconds)[] notes, double amplitude = 0.32)
     {

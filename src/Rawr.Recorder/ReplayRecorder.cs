@@ -539,17 +539,18 @@ public sealed partial class ReplayRecorder : IDisposable
             });
 
             string Title(int index) => index < options.TrackTitles.Length ? options.TrackTitles[index] : $"Track {index + 1}";
+            _audioEncoders.Clear();
+            _audioEncoders.Add(AudioEncoder.CreateAac(Title(0), options.AudioBitrateKbps, mixerIdx: MixTrack - 1));
+            _audioEncoders.Add(AudioEncoder.CreateAac(Title(1), options.AudioBitrateKbps, mixerIdx: PcTrack - 1));
+            _audioEncoders.Add(AudioEncoder.CreateAac(Title(2), options.AudioBitrateKbps, mixerIdx: MicrophoneTrack - 1));
+            if (options.CaptureDiscord) _audioEncoders.Add(AudioEncoder.CreateAac(Title(3), options.AudioBitrateKbps, mixerIdx: DiscordTrack - 1));
+            _videoEncoder = video;
+
             _replay = new ReplayBuffer("Rawr Replay", Math.Max(1, options.BufferSeconds), options.BufferMaxMegabytes)
                 .SetDirectory(options.OutputDirectory)
                 .SetFilenameFormat(options.FilenameFormat)
-                .WithVideoEncoder(video, takeOwnership: true)
-                .WithAudioEncoder(AudioEncoder.CreateAac(Title(0), options.AudioBitrateKbps, mixerIdx: MixTrack - 1), takeOwnership: true, track: 0)
-                .WithAudioEncoder(AudioEncoder.CreateAac(Title(1), options.AudioBitrateKbps, mixerIdx: PcTrack - 1), takeOwnership: true, track: 1)
-                .WithAudioEncoder(AudioEncoder.CreateAac(Title(2), options.AudioBitrateKbps, mixerIdx: MicrophoneTrack - 1), takeOwnership: true, track: 2);
-            if (options.CaptureDiscord)
-            {
-                _replay.WithAudioEncoder(AudioEncoder.CreateAac(Title(3), options.AudioBitrateKbps, mixerIdx: DiscordTrack - 1), takeOwnership: true, track: 3);
-            }
+                .WithVideoEncoder(video, takeOwnership: true);
+            for (var i = 0; i < _audioEncoders.Count; i++) _replay.WithAudioEncoder(_audioEncoders[i], takeOwnership: true, track: i);
 
             _replay.Saved += OnReplaySaved;
             if (!_replay.Start())
@@ -571,12 +572,15 @@ public sealed partial class ReplayRecorder : IDisposable
     private void StopSession()
     {
         StopTimelapseForSession();
+        StopLongRecordingForSession();
         StopSnapshots();
         StopPreview();
         lock (_sessionLock)
         {
             var replay = _replay;
             _replay = null;
+            _videoEncoder = null;
+            _audioEncoders.Clear();
             _scene = null;
             try
             {

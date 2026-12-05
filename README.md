@@ -25,9 +25,11 @@ A small card in the top-left corner that never steals focus and, by default, **s
   - The "out of focus" picture is sampled every 2 s instead of copying every frame back from the GPU.
   - Saving waits as long as the encoder keeps making progress, even on a busy PC; only an encoder that has completely stopped counts as stuck and restarts the recorder.
 - **Global hotkey** (`F8` by default) to save the last *N* seconds, optionally **keeping recording** for a few more seconds after pressing it.
+- **Long recordings** (optional, Settings → Recorder): hold a hotkey (the clip hotkey by default) for a set number of seconds to record with no time limit, and hold it again to finish. A short tap still saves a clip. The recording shares the replay buffer's encoders, so it adds no extra encoding load.
 - Clips are named after the game and the minute they were saved, like `rawr-Roblox-202612020236.mp4` (`Desktop` when the screen is recorded, `Timelapse` for timelapses).
 - Clip tracks: **Mix**, **Desktop** (or **Game** with "game audio only"), **Mic** and **Discord** (per-application capture). The editor turns off, by default, tracks that would duplicate sound.
 - **Sounds** when Rawr starts, when the hotkey is pressed and when the clip is saved (built-in or custom, each can be turned off), and a notification you can click to edit the clip.
+- Two sound packs, the built-in chimes and **Dev's pick**, and any of their sounds can be used for any moment (clip, clip saved, startup), or none, or a custom file.
 - **Settings**: resolution, fps, quality, encoder, audio devices and volumes, folder, **storage limit** (deletes the oldest clips), start with Windows, language.
 - Single instance: opening a clip with Rawr while it is already in the tray opens it in the existing editor.
 

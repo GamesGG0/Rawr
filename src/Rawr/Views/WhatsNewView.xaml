@@ -33,6 +33,34 @@
                         <ColumnDefinition Width="44"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
+                    <TextBlock Text="&#xE7C8;" Style="{StaticResource ItemIcon}"/>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="{l:T whatsnew.long.title}" Style="{StaticResource ItemTitle}"/>
+                        <TextBlock Text="{l:T whatsnew.long.body}" Style="{StaticResource ItemBody}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border Style="{StaticResource SettingTile}" Padding="20,18">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="44"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="&#xE8B5;" Style="{StaticResource ItemIcon}"/>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="{l:T whatsnew.import.title}" Style="{StaticResource ItemTitle}"/>
+                        <TextBlock Text="{l:T whatsnew.import.body}" Style="{StaticResource ItemBody}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border Style="{StaticResource SettingTile}" Padding="20,18">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="44"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
                     <TextBlock Text="&#xE8D6;" Style="{StaticResource ItemIcon}"/>
                     <StackPanel Grid.Column="1">
                         <TextBlock Text="{l:T whatsnew.sound.title}" Style="{StaticResource ItemTitle}"/>

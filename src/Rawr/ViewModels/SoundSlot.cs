@@ -38,14 +38,30 @@ public sealed class SoundSlot : ObservableObject
             : Loc.F("settings.sound.customFile", Path.GetFileName(CustomPath)));
         Options =
         [
-            new Choice<SoundPreset>(SoundPreset.Chime, () => Loc.T("settings.sound.chime")),
+            Sound(SoundPreset.ChimeClip, "settings.sound.chime", "settings.sound.forClip"),
+            Sound(SoundPreset.ChimeSaved, "settings.sound.chime", "settings.sound.forSaved"),
+            Sound(SoundPreset.ChimeStartup, "settings.sound.chime", "settings.sound.forStartup"),
+            Sound(SoundPreset.DevsPickClip, "settings.sound.devsPick", "settings.sound.forClip"),
+            Sound(SoundPreset.DevsPickSaved, "settings.sound.devsPick", "settings.sound.forSaved"),
+            Sound(SoundPreset.DevsPickStartup, "settings.sound.devsPick", "settings.sound.forStartup"),
             new Choice<SoundPreset>(SoundPreset.None, () => Loc.T("settings.sound.none")),
             _custom,
         ];
-        _selected = Options.First(o => o.Value == preset);
+        var normalized = preset == SoundPreset.Chime ? ChimeFor(kind) : preset;
+        _selected = Options.FirstOrDefault(o => o.Value == normalized) ?? Options[0];
     }
 
     public event Action<SoundSlot>? BrowseRequested;
+
+    private static Choice<SoundPreset> Sound(SoundPreset preset, string pack, string slot) =>
+        new(preset, () => $"{Loc.T(pack)} · {Loc.T(slot)}");
+
+    private static SoundPreset ChimeFor(ClipSound kind) => kind switch
+    {
+        ClipSound.Start => SoundPreset.ChimeClip,
+        ClipSound.Saved => SoundPreset.ChimeSaved,
+        _ => SoundPreset.ChimeStartup,
+    };
 
     public ClipSound Kind { get; }
 

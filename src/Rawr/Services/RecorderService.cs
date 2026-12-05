@@ -48,6 +48,7 @@ public sealed class RecorderService : IDisposable
             GameHooked?.Invoke(exe);
         });
         _recorder.TimelapseInterrupted += OnTimelapseInterrupted;
+        _recorder.LongRecordingInterrupted += raw => _ui.BeginInvoke(() => FinishLongRecording(raw));
         _recorder.GameUnhooked += () => _ui.BeginInvoke(() =>
         {
             GameActive = false;
@@ -142,7 +143,7 @@ public sealed class RecorderService : IDisposable
 
         var ladder = Ladder(_settings);
         _governor.MaxLevel = ladder.Count - 1;
-        var change = _governor.Observe(sample, Environment.TickCount64, canChange: !_saving && !IsTimelapseRunning);
+        var change = _governor.Observe(sample, Environment.TickCount64, canChange: !_saving && !IsTimelapseRunning && !IsLongRecording);
         if (change == QualityChange.None) return;
 
         Log.Info($"{(change == QualityChange.Lowered ? "PC under load" : "Load calmed down")} " +
@@ -513,6 +514,71 @@ public sealed class RecorderService : IDisposable
         catch (Exception ex)
         {
             Log.Error("Could not finish the timelapse on exit", ex);
+        }
+    }
+
+    public bool IsLongRecording { get; private set; }
+
+    public DateTime LongRecordingStartedAt { get; private set; }
+
+    public event Action? LongRecordingStarted;
+
+    public event Action<string, TimeSpan, DateTime>? LongRecordingSaved;
+
+    public event Action<string>? LongRecordingFailed;
+
+    public Task ToggleLongRecordingAsync() => IsLongRecording ? StopLongRecordingAsync() : StartLongRecordingAsync();
+
+    public async Task StartLongRecordingAsync()
+    {
+        if (IsLongRecording) return;
+        if (State != RecorderState.Recording)
+        {
+            LongRecordingFailed?.Invoke(Loc.T("long.needsRecorder"));
+            return;
+        }
+
+        var raw = Path.Combine(_settings.ResolvedClipsFolder, $".{ClipNames.Stem("Long", DateTime.Now)}-{Environment.TickCount64 % 100000}.rawr-raw.mp4");
+        try
+        {
+            await RunGatedAsync(() => _recorder.StartLongRecording(raw));
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Could not start the long recording", ex);
+            LongRecordingFailed?.Invoke(ex.Message);
+            return;
+        }
+
+        LongRecordingStartedAt = DateTime.Now;
+        IsLongRecording = true;
+        LongRecordingStarted?.Invoke();
+        StateChanged?.Invoke();
+    }
+
+    public async Task StopLongRecordingAsync()
+    {
+        if (!IsLongRecording) return;
+        string? raw = null;
+        await RunGatedAsync(() => raw = _recorder.StopLongRecording());
+        if (raw is not null) FinishLongRecording(raw);
+    }
+
+    private void FinishLongRecording(string raw)
+    {
+        if (!IsLongRecording) return;
+        IsLongRecording = false;
+        StateChanged?.Invoke();
+        try
+        {
+            var final = TimelapseFile.FinalPathFor(raw);
+            File.Move(raw, final);
+            LongRecordingSaved?.Invoke(final, DateTime.Now - LongRecordingStartedAt, LongRecordingStartedAt);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Error("Could not finish the long recording", ex);
+            LongRecordingFailed?.Invoke(ex.Message);
         }
     }
 

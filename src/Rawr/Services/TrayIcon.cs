@@ -42,7 +42,10 @@ public sealed class TrayIcon : IDisposable
 
     public event Action? TimelapseRequested;
 
-    public void Update(RecorderState state, string hotkey, int seconds, string? error, bool timelapse = false, string timelapseHotkey = "")
+    public event Action? LongRecordingRequested;
+
+    public void Update(RecorderState state, string hotkey, int seconds, string? error, bool timelapse = false, string timelapseHotkey = "",
+        bool longRecording = false, string? longHotkey = null)
     {
         var status = state switch
         {
@@ -60,6 +63,12 @@ public sealed class TrayIcon : IDisposable
         var lapse = menu.Items.Add($"{Loc.T(timelapse ? "tray.timelapse.stop" : "tray.timelapse.start")}  ({timelapseHotkey})", null,
             (_, _) => TimelapseRequested?.Invoke());
         lapse.Enabled = state == RecorderState.Recording || timelapse;
+        if (longHotkey is not null || longRecording)
+        {
+            var longItem = menu.Items.Add($"{Loc.T(longRecording ? "tray.long.stop" : "tray.long.start")}  ({longHotkey})", null,
+                (_, _) => LongRecordingRequested?.Invoke());
+            longItem.Enabled = state == RecorderState.Recording || longRecording;
+        }
         menu.Items.Add(new ToolStripSeparator());
         var gallery = menu.Items.Add(Loc.T("tray.openGallery"), null, (_, _) => OpenGalleryRequested?.Invoke());
         gallery.Font = new Font(gallery.Font, FontStyle.Bold);

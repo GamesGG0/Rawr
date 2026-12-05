@@ -47,7 +47,7 @@ public static class AppIcon
     public static IconState StateOf(RecorderService? recorder) => recorder switch
     {
         null => IconState.Paused,
-        { IsSaving: true } or { IsTimelapseRunning: true } => IconState.Recording,
+        { IsSaving: true } or { IsTimelapseRunning: true } or { IsLongRecording: true } => IconState.Recording,
         { State: RecorderState.Recording } => IconState.Ready,
         { State: RecorderState.Starting } => IconState.Starting,
         { State: RecorderState.Error } => IconState.Error,

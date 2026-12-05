@@ -21,6 +21,7 @@
     <Resource Include="Assets\mauzymice.gif" />
     <Resource Include="Assets\star.png" />
     <Resource Include="Assets\nova.png" />
+    <EmbeddedResource Include="Assets\Sounds\*.wav" LogicalName="Rawr.Sounds.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

@@ -253,9 +253,9 @@ public partial class SummaryView : UserControl
             : Loc.T(recorder.Encoder == RecordingEncoder.Cpu ? "settings.encoder.cpu" : "settings.encoder.auto");
         var sound = recorder.StartSoundPreset switch
         {
-            SoundPreset.Chime => Loc.T("settings.sound.chime"),
             SoundPreset.None => Loc.T("settings.sound.none"),
-            _ => Path.GetFileName(recorder.StartSoundPath) ?? Loc.T("settings.sound.custom"),
+            SoundPreset.Custom => Path.GetFileName(recorder.StartSoundPath) ?? Loc.T("settings.sound.custom"),
+            _ => new ViewModels.SoundSlot(Services.ClipSound.Start, recorder.StartSoundPreset, null).Selected.Name,
         };
         var autoQuality = !recorder.AutoAdjustQuality
             ? Loc.T("summary.off")

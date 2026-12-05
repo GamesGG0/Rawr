@@ -305,6 +305,40 @@
                             </Grid>
                         </Border>
 
+                        <Border Style="{StaticResource SettingTile}" Tag="{l:T settings.long.keywords}">
+                            <StackPanel>
+                                <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.long}" IsChecked="{Binding LongRecordingEnabled}"/>
+                                <TextBlock Text="{l:T settings.long.hint}" Style="{StaticResource Hint}" Margin="54,4,0,0" TextWrapping="Wrap"/>
+                                <Grid Margin="0,12,0,0" IsEnabled="{Binding LongRecordingEnabled}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="220"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="{l:T settings.long.hotkey}" Style="{StaticResource FieldLabel}"/>
+                                    <Button x:Name="LongHotkeyButton" Grid.Column="1" Content="{Binding LongHotkeyDisplay}" MinWidth="200" HorizontalAlignment="Left"
+                                            FontWeight="SemiBold" Click="OnLongHotkeyClick" LostKeyboardFocus="OnHotkeyLostFocus"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding LongHotkeyError}" Style="{StaticResource FieldError}"
+                                               Visibility="{Binding LongHotkeyError, Converter={StaticResource NotEmptyToVis}}"/>
+                                    <TextBlock Grid.Row="2" Text="{l:T settings.long.hold}" Style="{StaticResource FieldLabel}" Margin="0,12,0,0"/>
+                                    <Grid Grid.Row="2" Grid.Column="1" Margin="0,12,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="60"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Slider Minimum="0.5" Maximum="10" SmallChange="0.5" LargeChange="1" TickFrequency="0.5"
+                                                IsSnapToTickEnabled="True" Value="{Binding LongHoldSeconds}" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding LongHoldText}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                   FontWeight="SemiBold" Typography.NumeralAlignment="Tabular"/>
+                                    </Grid>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
                         <Border Style="{StaticResource SettingTile}">
                             <Grid>
                                 <Grid.ColumnDefinitions>

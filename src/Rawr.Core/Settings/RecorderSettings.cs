@@ -35,6 +35,18 @@ public enum SoundPreset
     None,
 
     Custom,
+
+    ChimeClip,
+
+    ChimeSaved,
+
+    ChimeStartup,
+
+    DevsPickClip,
+
+    DevsPickSaved,
+
+    DevsPickStartup,
 }
 
 public sealed class RecorderSettings
@@ -68,6 +80,12 @@ public sealed class RecorderSettings
     public RecordingEncoder Encoder { get; set; } = RecordingEncoder.Auto;
 
     public bool AutoAdjustQuality { get; set; }
+
+    public bool LongRecordingEnabled { get; set; }
+
+    public string LongRecordingHotkey { get; set; } = "F8";
+
+    public double LongRecordingHoldSeconds { get; set; } = 2;
 
     public bool AutoGameFocus { get; set; } = true;
 

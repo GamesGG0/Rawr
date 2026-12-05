@@ -20,6 +20,8 @@ public partial class App : Application
     private SingleInstance? _singleInstance;
     private HotkeyManager? _hotkeys;
     private HotkeyManager? _timelapseHotkeys;
+    private HotkeyManager? _longHotkeys;
+    private HoldWatcher? _hold;
     private TrayIcon? _tray;
     private GameDetector? _games;
     private ShellWindow? _shell;
@@ -208,6 +210,7 @@ public partial class App : Application
         _tray?.Dispose();
         _hotkeys?.Dispose();
         _timelapseHotkeys?.Dispose();
+        _longHotkeys?.Dispose();
         Recorder?.FinishTimelapseOnExit();
         Recorder?.Dispose();
         Scene?.SaveNow();
@@ -343,6 +346,7 @@ public partial class App : Application
     {
         _hotkeys?.Unregister();
         _timelapseHotkeys?.Unregister();
+        _longHotkeys?.Unregister();
     }
 
     public void ResumeHotkey() => RegisterHotkey();
@@ -360,6 +364,40 @@ public partial class App : Application
         var folder = Settings.Recorder.ResolvedClipsFolder;
         Directory.CreateDirectory(folder);
         Process.Start(new ProcessStartInfo("explorer.exe", $"\"{folder}\"") { UseShellExecute = true });
+    }
+
+    public string LongHotkeyText => HotkeyGesture.TryParse(Settings.Recorder.LongRecordingHotkey, out var gesture)
+        ? gesture.ToString()
+        : Settings.Recorder.LongRecordingHotkey;
+
+    private bool LongUsesClipHotkey =>
+        HotkeyGesture.TryParse(Settings.Recorder.LongRecordingHotkey, out var hold)
+        && HotkeyGesture.TryParse(Settings.Recorder.Hotkey, out var clip)
+        && hold.ToString() == clip.ToString();
+
+    private TimeSpan HoldTime => TimeSpan.FromSeconds(Math.Clamp(Settings.Recorder.LongRecordingHoldSeconds, 0.5, 10));
+
+    private void OnClipHotkey()
+    {
+        if (Settings.Recorder.LongRecordingEnabled && LongUsesClipHotkey && _hold is not null
+            && HotkeyGesture.TryParse(Settings.Recorder.Hotkey, out var gesture))
+        {
+            _hold.Watch(gesture.Key, HoldTime, SaveClipNow, ToggleLongRecording);
+            return;
+        }
+
+        SaveClipNow();
+    }
+
+    private void OnLongHotkey()
+    {
+        if (_hold is null || !HotkeyGesture.TryParse(Settings.Recorder.LongRecordingHotkey, out var gesture)) return;
+        _hold.Watch(gesture.Key, HoldTime, () => { }, ToggleLongRecording);
+    }
+
+    public void ToggleLongRecording()
+    {
+        if (Recorder is not null) _ = Recorder.ToggleLongRecordingAsync();
     }
 
     public void SaveClipNow()
@@ -470,7 +508,37 @@ public partial class App : Application
         };
 
         _hotkeys = new HotkeyManager();
-        _hotkeys.Pressed += SaveClipNow;
+        _hotkeys.Pressed += OnClipHotkey;
+        _longHotkeys = new HotkeyManager();
+        _longHotkeys.Pressed += OnLongHotkey;
+        _hold = new HoldWatcher(Dispatcher);
+        Recorder.LongRecordingStarted += () =>
+        {
+            var settings = Settings.Recorder;
+            if (settings.PlaySounds) Sounds?.Play(ClipSound.Start, settings.StartSoundPreset, settings.StartSoundPath, settings.SoundVolume);
+            if (Overlay.Enabled) Overlay.ShowLongRecordingStarted(LongHotkeyText, settings.LongRecordingHoldSeconds);
+            else _tray?.Notify(Loc.T("long.started.title"), Loc.F("long.started.sub", LongHotkeyText, settings.LongRecordingHoldSeconds));
+            RefreshStatus();
+        };
+        Recorder.LongRecordingSaved += (path, length, startedAt) =>
+        {
+            var source = CurrentClipSource();
+            path = NameClip(path, source, startedAt);
+            ClipSourceStore.Write(path, source);
+            var settings = Settings.Recorder;
+            if (settings.PlaySounds) Sounds?.Play(ClipSound.Saved, settings.SavedSoundPreset, settings.SavedSoundPath, settings.SoundVolume);
+            if (Overlay.Enabled) Overlay.ShowLongRecordingSaved(length);
+            _tray?.Notify(Loc.T("long.saved.title"), Loc.F("long.saved.body", Path.GetFileName(path), Utils.TimeFormat.Spoken(length)),
+                () => ShowEditor(path));
+            RecordActivity();
+            Clips.ScheduleRefresh();
+            RefreshStatus();
+        };
+        Recorder.LongRecordingFailed += message =>
+        {
+            _tray?.Notify(Loc.T("long.failed.title"), message);
+            RefreshStatus();
+        };
         _timelapseHotkeys = new HotkeyManager();
         _timelapseHotkeys.Pressed += ToggleTimelapse;
         Recorder.TimelapseStarted += () =>
@@ -500,6 +568,7 @@ public partial class App : Application
         _tray = new TrayIcon(AppIcon.TrayIcon(IconColor()));
         _tray.SaveRequested += SaveClipNow;
         _tray.TimelapseRequested += ToggleTimelapse;
+        _tray.LongRecordingRequested += ToggleLongRecording;
         _tray.OpenHomeRequested += () => ShowShell(ShellPage.Home);
         _tray.OpenGalleryRequested += () => ShowShell(ShellPage.Clips);
         _tray.OpenEditorRequested += () => ShowEditor();
@@ -639,6 +708,14 @@ public partial class App : Application
             _tray?.Notify("Rawr", Loc.F("hotkey.timelapse.failed", Settings.Recorder.TimelapseHotkey));
             Log.Warn($"Could not register timelapse hotkey '{Settings.Recorder.TimelapseHotkey}'");
         }
+
+        _longHotkeys?.Unregister();
+        if (_longHotkeys is not null && Settings.Recorder.LongRecordingEnabled && !LongUsesClipHotkey
+            && (!HotkeyGesture.TryParse(Settings.Recorder.LongRecordingHotkey, out var hold) || !_longHotkeys.Register(hold)))
+        {
+            _tray?.Notify("Rawr", Loc.F("hotkey.long.failed", Settings.Recorder.LongRecordingHotkey));
+            Log.Warn($"Could not register long recording hotkey '{Settings.Recorder.LongRecordingHotkey}'");
+        }
     }
 
     private void OnRecorderStateChanged()
@@ -700,11 +777,11 @@ public partial class App : Application
         if (settings.OpenEditorAfterSave) ShowEditor(path);
     }
 
-    private static string NameClip(string path, ClipSource source)
+    private static string NameClip(string path, ClipSource source, DateTime? time = null)
     {
         var folder = Path.GetDirectoryName(path);
         if (folder is null || !File.Exists(path)) return path;
-        var stem = ClipNames.Stem(source.Kind == ClipSourceKind.Screen ? "Desktop" : source.Name, DateTime.Now);
+        var stem = ClipNames.Stem(source.Kind == ClipSourceKind.Screen ? "Desktop" : source.Name, time ?? DateTime.Now);
         var target = ClipNames.Unique(folder, stem, Path.GetExtension(path), current: path);
         if (string.Equals(target, path, StringComparison.OrdinalIgnoreCase)) return path;
         try
@@ -724,7 +801,8 @@ public partial class App : Application
         if (Recorder is not null)
         {
             var seconds = Settings.Recorder.SecondsBefore + Settings.Recorder.SecondsAfter;
-            _tray?.Update(Recorder.State, HotkeyText, seconds, Recorder.Error, Recorder.IsTimelapseRunning, TimelapseHotkeyText);
+            _tray?.Update(Recorder.State, HotkeyText, seconds, Recorder.Error, Recorder.IsTimelapseRunning, TimelapseHotkeyText,
+                Recorder.IsLongRecording, Settings.Recorder.LongRecordingEnabled ? LongHotkeyText : null);
         }
 
         UpdateAppIcon();

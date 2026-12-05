@@ -84,6 +84,20 @@ public partial class EditorView
                 }
             }
 
+            if (TryNumber(Get("--debug-long-recording"), out var longSeconds) && App.Instance.Recorder is { } longRecorder)
+            {
+                var saved = new TaskCompletionSource<string>();
+                longRecorder.LongRecordingSaved += (path, _, _) => saved.TrySetResult(path);
+                await longRecorder.StartLongRecordingAsync();
+                Log.Info($"DEBUG long recording running: {longRecorder.IsLongRecording}");
+                await Task.Delay(TimeSpan.FromSeconds(longSeconds));
+                if (args.Contains("--debug-long-restart")) await longRecorder.ApplyAsync(App.Instance.Settings.Recorder, forceRestart: true);
+                else await longRecorder.StopLongRecordingAsync();
+                var file = await saved.Task.WaitAsync(TimeSpan.FromSeconds(30));
+                await Task.Delay(500);
+                Log.Info($"DEBUG long recording saved: {file}, running now: {longRecorder.IsLongRecording}, state {longRecorder.State}");
+            }
+
             if (TryNumber(Get("--debug-wait"), out var wait)) await Task.Delay(TimeSpan.FromMilliseconds(wait));
 
             if (Get("--debug-open-next") is { } next)

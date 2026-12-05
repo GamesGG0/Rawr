@@ -51,14 +51,26 @@ public partial class SettingsWindow : Window
     private void OnHotkeyClick(object sender, RoutedEventArgs e)
     {
         _vm.CapturingTimelapseHotkey = false;
+        _vm.CapturingLongHotkey = false;
         _vm.CapturingHotkey = true;
         _vm.HotkeyError = null;
         App.Instance.SuspendHotkey();
         Keyboard.Focus(HotkeyButton);
     }
 
+    private void OnLongHotkeyClick(object sender, RoutedEventArgs e)
+    {
+        _vm.CapturingHotkey = false;
+        _vm.CapturingTimelapseHotkey = false;
+        _vm.CapturingLongHotkey = true;
+        _vm.LongHotkeyError = null;
+        App.Instance.SuspendHotkey();
+        Keyboard.Focus(LongHotkeyButton);
+    }
+
     private void OnTimelapseHotkeyClick(object sender, RoutedEventArgs e)
     {
+        _vm.CapturingLongHotkey = false;
         _vm.CapturingHotkey = false;
         _vm.CapturingTimelapseHotkey = true;
         _vm.TimelapseHotkeyError = null;
@@ -68,12 +80,12 @@ public partial class SettingsWindow : Window
 
     private void OnHotkeyLostFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
-        if (_vm.CapturingHotkey || _vm.CapturingTimelapseHotkey) EndHotkeyCapture();
+        if (_vm.CapturingHotkey || _vm.CapturingTimelapseHotkey || _vm.CapturingLongHotkey) EndHotkeyCapture();
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (_vm.CapturingHotkey || _vm.CapturingTimelapseHotkey)
+        if (_vm.CapturingHotkey || _vm.CapturingTimelapseHotkey || _vm.CapturingLongHotkey)
         {
             CaptureHotkey(e);
             return;
@@ -107,6 +119,22 @@ public partial class SettingsWindow : Window
         var timelapse = _vm.CapturingTimelapseHotkey;
         var gesture = new HotkeyGesture(Keyboard.Modifiers, key);
         var text = gesture.ToString();
+        if (_vm.CapturingLongHotkey)
+        {
+            string? longError = null;
+            if (gesture.BlocksTyping) longError = Loc.F("settings.hotkey.typing", text);
+            else if (string.Equals(text, _vm.TimelapseHotkey, StringComparison.OrdinalIgnoreCase)) longError = Loc.F("settings.hotkey.long.timelapse", text);
+            else if (!string.Equals(text, _vm.Hotkey, StringComparison.OrdinalIgnoreCase) && !HotkeyManager.IsAvailable(gesture))
+            {
+                longError = Loc.F("settings.hotkey.taken", text);
+            }
+
+            _vm.LongHotkeyError = longError;
+            if (longError is null) _vm.LongHotkey = text;
+            EndHotkeyCapture();
+            return;
+        }
+
         var other = timelapse ? _vm.Hotkey : _vm.TimelapseHotkey;
 
         string? error = null;
@@ -114,6 +142,10 @@ public partial class SettingsWindow : Window
         else if (string.Equals(text, other, StringComparison.OrdinalIgnoreCase))
         {
             error = Loc.F(timelapse ? "settings.hotkey.duplicateClip" : "settings.hotkey.duplicate", text);
+        }
+        else if (timelapse && _vm.LongRecordingEnabled && string.Equals(text, _vm.LongHotkey, StringComparison.OrdinalIgnoreCase))
+        {
+            error = Loc.F("settings.hotkey.long.timelapse", text);
         }
         else if (!HotkeyManager.IsAvailable(gesture)) error = Loc.F("settings.hotkey.taken", text);
 
@@ -135,6 +167,7 @@ public partial class SettingsWindow : Window
     {
         _vm.CapturingHotkey = false;
         _vm.CapturingTimelapseHotkey = false;
+        _vm.CapturingLongHotkey = false;
         App.Instance.ResumeHotkey();
     }
 

@@ -30,6 +30,12 @@ public sealed class OverlayService
 
     public void ShowScreen() => Show(Loc.T("overlay.screen.title"), Loc.T("overlay.screen.sub"), OverlayIcon.Screen);
 
+    public void ShowLongRecordingStarted(string hotkey, double seconds) =>
+        Show(Loc.T("long.started.title"), Loc.F("long.started.sub", hotkey, seconds), OverlayIcon.Timelapse);
+
+    public void ShowLongRecordingSaved(TimeSpan length) =>
+        Show(Loc.T("long.saved.title"), Utils.TimeFormat.Spoken(length), OverlayIcon.Check);
+
     public void ShowTimelapseStarted(string hotkey) =>
         Show(Loc.T("timelapse.started.title"), Loc.F("timelapse.started.sub", hotkey), OverlayIcon.Timelapse);
 

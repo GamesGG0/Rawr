@@ -161,7 +161,12 @@ public partial class ShellWindow : Window
         RecSource.Text = state == RecorderState.Error
             ? recorder?.Error ?? string.Empty
             : app.CurrentGame is { } game ? Loc.F("side.rec.game", game.DisplayName) : Loc.T("side.rec.screen");
-        if (recorder is { IsTimelapseRunning: true })
+        if (recorder is { IsLongRecording: true })
+        {
+            RecSource.Text = Loc.F("side.rec.long", Utils.TimeFormat.Format((DateTime.Now - recorder.LongRecordingStartedAt).TotalSeconds, centiseconds: false));
+            if (!_timelapseClock.IsEnabled) _timelapseClock.Start();
+        }
+        else if (recorder is { IsTimelapseRunning: true })
         {
             RecSource.Text = Loc.F("side.rec.timelapse", Utils.TimeFormat.Format((DateTime.Now - recorder.TimelapseStartedAt).TotalSeconds, centiseconds: false));
             if (!_timelapseClock.IsEnabled) _timelapseClock.Start();
