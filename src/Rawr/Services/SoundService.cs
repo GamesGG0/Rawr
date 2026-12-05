@@ -98,7 +98,11 @@ public sealed class SoundService
         {
             var player = new MediaPlayer { Volume = Math.Clamp(volume, 0, 1) };
             player.MediaOpened += (_, _) => Log.Info($"Playing sound {path} ({player.NaturalDuration})");
-            player.MediaEnded += (_, _) => Release(player);
+            player.MediaEnded += async (_, _) =>
+            {
+                await Task.Delay(TailDrain);
+                Release(player);
+            };
             player.MediaFailed += (_, e) =>
             {
                 Log.Warn($"Could not play {path}: {e.ErrorException?.Message}");
@@ -113,6 +117,8 @@ public sealed class SoundService
             Log.Warn($"Could not play {path}: {ex.Message}");
         }
     }
+
+    private static readonly TimeSpan TailDrain = TimeSpan.FromMilliseconds(600);
 
     private void Release(MediaPlayer player)
     {

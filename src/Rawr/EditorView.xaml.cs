@@ -302,7 +302,22 @@ public partial class EditorView : UserControl
         try
         {
             var buckets = (int)Math.Clamp(info.Duration * 500, 2400, 400_000);
-            var peaks = await WaveformExtractor.ExtractAsync(_ffmpeg!, info, buckets, ct);
+            float[][]? live = null;
+            var refresh = new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Background, (_, _) =>
+            {
+                if (live is null || ct.IsCancellationRequested || !ReferenceEquals(info, _media)) return;
+                for (var i = 0; i < live.Length && i < _vm.Tracks.Count; i++) _vm.Tracks[i].Peaks = (float[])live[i].Clone();
+            }, Dispatcher);
+            float[][] peaks;
+            try
+            {
+                peaks = await WaveformExtractor.ExtractAsync(_ffmpeg!, info, buckets, ct, started: p => live = p);
+            }
+            finally
+            {
+                refresh.Stop();
+            }
+
             if (ct.IsCancellationRequested || !ReferenceEquals(info, _media)) return;
             for (var i = 0; i < peaks.Length && i < _vm.Tracks.Count; i++) _vm.Tracks[i].Peaks = peaks[i];
         }

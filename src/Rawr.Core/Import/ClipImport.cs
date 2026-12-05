@@ -6,9 +6,13 @@ using Rawr.Core.Diagnostics;
 
 namespace Rawr.Core.Import;
 
+public readonly record struct Foreground(string? Process, string? Window);
+
 public sealed record ImportedClip(string Path, DateTime Created, string? Game, string? Title, bool Favorite, IReadOnlyList<string> Leftovers)
 {
     public long Size => File.Exists(Path) ? new FileInfo(Path).Length : 0;
+
+    public Foreground Foreground { get; init; }
 }
 
 public sealed record ImportScan(string Program, IReadOnlyList<ImportedClip> Clips, IReadOnlyList<string> Folders);
@@ -41,7 +45,9 @@ public static partial class MedalImport
             .ToDictionary(Normalize, g => g, StringComparer.OrdinalIgnoreCase);
         foreach (var key in clips.Keys.ToList())
         {
-            if (clips[key].Game is { } game && known.TryGetValue(Normalize(game), out var name)) clips[key] = clips[key] with { Game = name };
+            var clip = clips[key];
+            if (clip.Game is { } game && known.TryGetValue(Normalize(game), out var name)) clips[key] = clip with { Game = name };
+            else if (clip.Game is null && GameFromForeground(clip.Foreground, known) is { } detected) clips[key] = clip with { Game = detected };
         }
 
         var folders = clips.Values
@@ -67,7 +73,10 @@ public static partial class MedalImport
                 var created = row[0] is long seconds ? DateTimeOffset.FromUnixTimeSeconds(seconds).LocalDateTime : File.GetCreationTime(path);
                 var metadata = row[5] as byte[] ?? [];
                 var leftovers = new[] { row[2], row[3], row[4] }.OfType<string>().Where(File.Exists).ToList();
-                clips.Add(new ImportedClip(path, created, GameFromPath(path), TitleOf(metadata), IsFavorite(metadata), leftovers));
+                clips.Add(new ImportedClip(path, created, GameFromPath(path), TitleOf(metadata), IsFavorite(metadata), leftovers)
+                {
+                    Foreground = ForegroundOf(metadata),
+                });
             }
 
             return clips;
@@ -103,6 +112,62 @@ public static partial class MedalImport
         }
 
         return null;
+    }
+
+    public static Foreground ForegroundOf(byte[] metadata)
+    {
+        var recorder = metadata.AsSpan().IndexOf(KeyOf("recorder"));
+        if (recorder < 0) return default;
+        return new Foreground(ValueOf(metadata, "processName", recorder), ValueOf(metadata, "activeWindowTitle", recorder));
+    }
+
+    public static string? GameFromForeground(Foreground foreground, IReadOnlyDictionary<string, string> known)
+    {
+        if (foreground.Process is not { Length: > 0 } process || NotGames.Contains(process)) return null;
+
+        string? Known(string name) => known.TryGetValue(Normalize(name), out var spelled) ? spelled : null;
+
+        if (ProcessGames.TryGetValue(process, out var game)) return Known(game) ?? game;
+        if (Known(process) is { } byProcess) return byProcess;
+        if (foreground.Window is not { Length: > 0 } window) return null;
+
+        var title = Normalize(window);
+        return known
+            .Where(k => k.Key.Length >= 3 && title.StartsWith(k.Key, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(k => k.Key.Length)
+            .Select(k => k.Value)
+            .FirstOrDefault();
+    }
+
+    private static readonly Dictionary<string, string> ProcessGames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["RobloxPlayerBeta"] = "Roblox", ["javaw"] = "Minecraft", ["Minecraft.Windows"] = "Minecraft", ["osu!"] = "osu!",
+        ["FortniteClient-Win64-Shipping"] = "Fortnite", ["VALORANT-Win64-Shipping"] = "VALORANT", ["cs2"] = "Counter-Strike 2",
+        ["GTA5"] = "GTA V", ["GTA5_Enhanced"] = "GTA V", ["r5apex"] = "Apex Legends", ["r5apex_dx12"] = "Apex Legends",
+        ["RocketLeague"] = "Rocket League", ["League of Legends"] = "League of Legends", ["Overwatch"] = "Overwatch",
+        ["TslGame"] = "PUBG", ["GeometryDash"] = "Geometry Dash", ["Terraria"] = "Terraria", ["StardewValley"] = "Stardew Valley",
+        ["Among Us"] = "Among Us", ["GenshinImpact"] = "Genshin Impact", ["StarRail"] = "Honkai: Star Rail",
+        ["MarvelRivals-Win64-Shipping"] = "Marvel Rivals", ["dota2"] = "Dota 2", ["VRChat"] = "VRChat", ["gmod"] = "Garry's Mod",
+        ["FallGuys_client_game"] = "Fall Guys", ["eldenring"] = "Elden Ring", ["Cyberpunk2077"] = "Cyberpunk 2077",
+        ["Brawlhalla"] = "Brawlhalla", ["Warframe.x64"] = "Warframe", ["destiny2"] = "Destiny 2", ["RainbowSix"] = "Rainbow Six Siege",
+    };
+
+    private static readonly HashSet<string> NotGames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "chrome", "msedge", "firefox", "opera", "opera_gx", "brave", "vivaldi", "Discord", "DiscordPTB", "DiscordCanary", "Vesktop",
+        "explorer", "SearchHost", "ShellExperienceHost", "Medal", "steam", "steamwebhelper", "Spotify", "obs64", "wallpaper64",
+        "wallpaperui", "Code", "devenv", "WindowsTerminal", "claude", "Claude",
+    };
+
+    private static byte[] KeyOf(string key) =>
+        key.Length < 16 ? [(byte)((key.Length << 4) | 0x07), ..Encoding.ASCII.GetBytes(key)] : [0xC7, (byte)key.Length, ..Encoding.ASCII.GetBytes(key)];
+
+    private static string? ValueOf(byte[] metadata, string key, int from)
+    {
+        var bytes = KeyOf(key);
+        var index = metadata.AsSpan(from).IndexOf(bytes);
+        if (index < 0) return null;
+        return ReadString(metadata, from + index + bytes.Length, out var value, out _) && !string.IsNullOrWhiteSpace(value) ? value.Trim() : null;
     }
 
     public static bool IsFavorite(byte[] metadata)

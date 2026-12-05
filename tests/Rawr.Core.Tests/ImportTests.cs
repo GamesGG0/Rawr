@@ -67,6 +67,54 @@ public class ImportTests
         Assert.Equal(game, MedalImport.GameFromPath(path));
     }
 
+    private static byte[] Recorder(string process, string window)
+    {
+        var data = new List<byte>();
+        void Text(string value)
+        {
+            var bytes = Encoding.UTF8.GetBytes(value);
+            if (bytes.Length < 16) data.Add((byte)((bytes.Length << 4) | 0x07));
+            else data.AddRange([0xC7, (byte)bytes.Length]);
+            data.AddRange(bytes);
+        }
+
+        Text("captureInfo");
+        Text("processName");
+        Text("wallpaper64");
+        Text("recorder");
+        Text("processName");
+        Text(process);
+        Text("activeWindowTitle");
+        Text(window);
+        return [.. data];
+    }
+
+    [Fact]
+    public void ForegroundOf_ReadsTheRecorderProcessAndWindow()
+    {
+        var foreground = MedalImport.ForegroundOf(Recorder("RobloxPlayerBeta", "Roblox"));
+        Assert.Equal(new Foreground("RobloxPlayerBeta", "Roblox"), foreground);
+        Assert.Equal(default, MedalImport.ForegroundOf(Metadata("x")));
+    }
+
+    [Theory]
+    [InlineData("RobloxPlayerBeta", "Roblox", "Roblox")]
+    [InlineData("javaw", "Better MC [FABRIC] 1.21.1", "Minecraft")]
+    [InlineData("osu!", "osu!  - Someone - Cutest Way", "osu")]
+    [InlineData("TheForest", "The Forest", "The Forest")]
+    [InlineData("SomeGame", "Minecraft* 26.1.2 - Multiplayer", "Minecraft")]
+    [InlineData("chrome", "Roblox Dance Engine - Google Chrome", null)]
+    [InlineData("Discord", "@friend - Discord", null)]
+    [InlineData("vegas170", "Untitled - VEGAS Pro 17.0", null)]
+    public void GameFromForeground_DetectsGames(string process, string window, string? game)
+    {
+        var known = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Roblox"] = "Roblox", ["Minecraft"] = "Minecraft", ["osu"] = "osu", ["TheForest"] = "The Forest", ["Discord"] = "Discord",
+        };
+        Assert.Equal(game, MedalImport.GameFromForeground(new Foreground(process, window), known));
+    }
+
     [Fact]
     public void Move_KeepsDateTitleAndGame()
     {
