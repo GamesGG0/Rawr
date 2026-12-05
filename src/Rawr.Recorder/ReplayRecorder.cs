@@ -420,6 +420,7 @@ public sealed partial class ReplayRecorder : IDisposable
         }
         _videoOptions = options;
         ObsNative.InstallUiTaskHandler();
+        if (!ObsNative.DisableAudioMonitoring()) Log.Warn("Could not turn off audio monitoring");
         ProcessPriority.Raise();
         ObsVersion = Obs.Version;
         Log.Info($"libobs {ObsVersion} initialized");

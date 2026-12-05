@@ -14,6 +14,12 @@ internal static unsafe partial class ObsNative
     [return: MarshalAs(UnmanagedType.U1)]
     private static partial bool obs_wait_for_destroy_queue();
 
+    [LibraryImport("obs", StringMarshalling = StringMarshalling.Utf8)]
+    [return: MarshalAs(UnmanagedType.U1)]
+    private static partial bool obs_set_audio_monitoring_device(string name, string id);
+
+    public static bool DisableAudioMonitoring() => obs_set_audio_monitoring_device("None", "rawr-no-monitoring");
+
     [LibraryImport("obs")]
     private static partial void obs_set_ui_task_handler(delegate* unmanaged[Cdecl]<IntPtr, IntPtr, byte, void> handler);
 
