@@ -1,7 +1,12 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.IO;
+using System.Text;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Threading;
 using Rawr.Core.Localization;
 using Rawr.Services;
 using Rawr.Utils;
@@ -29,9 +34,12 @@ public partial class SettingsWindow : Window
         _vm.Microphones = SettingsViewModel.WithDefault(
             recorder?.ListMicrophones().Select(d => new DeviceOption(d.Id, d.Name)) ?? [], _vm.MicrophoneDevice);
         _vm.EncoderInfo = string.IsNullOrEmpty(recorder?.EncoderDescription) ? string.Empty : Loc.F("encoder.using", recorder.EncoderDescription);
+        foreach (var slot in _vm.SoundSlots) slot.BrowseRequested += OnBrowseSoundRequested;
 
         PreviewKeyDown += OnPreviewKeyDown;
         Closing += OnClosing;
+        Loc.Instance.LanguageChanged += OnLanguageChanged;
+        Closed += (_, _) => Loc.Instance.LanguageChanged -= OnLanguageChanged;
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -44,6 +52,7 @@ public partial class SettingsWindow : Window
     {
         _vm.CapturingTimelapseHotkey = false;
         _vm.CapturingHotkey = true;
+        _vm.HotkeyError = null;
         App.Instance.SuspendHotkey();
         Keyboard.Focus(HotkeyButton);
     }
@@ -52,13 +61,39 @@ public partial class SettingsWindow : Window
     {
         _vm.CapturingHotkey = false;
         _vm.CapturingTimelapseHotkey = true;
+        _vm.TimelapseHotkeyError = null;
         App.Instance.SuspendHotkey();
         Keyboard.Focus(TimelapseHotkeyButton);
     }
 
+    private void OnHotkeyLostFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        if (_vm.CapturingHotkey || _vm.CapturingTimelapseHotkey) EndHotkeyCapture();
+    }
+
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
-        if (!_vm.CapturingHotkey && !_vm.CapturingTimelapseHotkey) return;
+        if (_vm.CapturingHotkey || _vm.CapturingTimelapseHotkey)
+        {
+            CaptureHotkey(e);
+            return;
+        }
+
+        if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            SearchBox.Focus();
+            SearchBox.SelectAll();
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && SearchBox.IsKeyboardFocusWithin && SearchBox.Text.Length > 0)
+        {
+            SearchBox.Clear();
+            e.Handled = true;
+        }
+    }
+
+    private void CaptureHotkey(KeyEventArgs e)
+    {
         e.Handled = true;
 
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
@@ -69,9 +104,30 @@ public partial class SettingsWindow : Window
         }
 
         if (HotkeyGesture.IsModifierKey(key)) return;
-        var gesture = new HotkeyGesture(Keyboard.Modifiers, key).ToString();
-        if (_vm.CapturingTimelapseHotkey) _vm.TimelapseHotkey = gesture;
-        else _vm.Hotkey = gesture;
+        var timelapse = _vm.CapturingTimelapseHotkey;
+        var gesture = new HotkeyGesture(Keyboard.Modifiers, key);
+        var text = gesture.ToString();
+        var other = timelapse ? _vm.Hotkey : _vm.TimelapseHotkey;
+
+        string? error = null;
+        if (gesture.BlocksTyping) error = Loc.F("settings.hotkey.typing", text);
+        else if (string.Equals(text, other, StringComparison.OrdinalIgnoreCase))
+        {
+            error = Loc.F(timelapse ? "settings.hotkey.duplicateClip" : "settings.hotkey.duplicate", text);
+        }
+        else if (!HotkeyManager.IsAvailable(gesture)) error = Loc.F("settings.hotkey.taken", text);
+
+        if (timelapse)
+        {
+            _vm.TimelapseHotkeyError = error;
+            if (error is null) _vm.TimelapseHotkey = text;
+        }
+        else
+        {
+            _vm.HotkeyError = error;
+            if (error is null) _vm.Hotkey = text;
+        }
+
         EndHotkeyCapture();
     }
 
@@ -82,18 +138,123 @@ public partial class SettingsWindow : Window
         App.Instance.ResumeHotkey();
     }
 
+    private void OnClipLengthChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded || !_vm.IsCustomClipLength) return;
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            CustomLengthBox.Focus();
+            CustomLengthBox.SelectAll();
+        });
+    }
+
+    private void OnDigitsOnly(object sender, TextCompositionEventArgs e) => e.Handled = !e.Text.All(char.IsAsciiDigit);
+
+    private void OnCustomLengthKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        CommitCustomLength();
+        e.Handled = true;
+    }
+
+    private void CommitCustomLength() =>
+        BindingOperations.GetBindingExpression(CustomLengthBox, TextBox.TextProperty)?.UpdateSource();
+
+    private void OnSearchChanged(object sender, TextChangedEventArgs e) => ApplySearch();
+
+    private void OnClearSearchClick(object sender, RoutedEventArgs e)
+    {
+        SearchBox.Clear();
+        SearchBox.Focus();
+    }
+
+    private void OnLanguageChanged() => Dispatcher.BeginInvoke(DispatcherPriority.Background, ApplySearch);
+
+    private void ApplySearch()
+    {
+        var query = SearchBox.Text.Trim();
+        var words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var anyVisible = false;
+        foreach (var section in SectionsHost.Children.OfType<Panel>())
+        {
+            var header = section.Children.Count > 0 ? SearchText(section.Children[0]) : string.Empty;
+            var sectionVisible = false;
+            foreach (var tile in section.Children.OfType<Border>())
+            {
+                var visible = words.Length == 0 || Matches(header + " " + SearchText(tile), words);
+                tile.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+                sectionVisible |= visible;
+            }
+
+            section.Visibility = sectionVisible ? Visibility.Visible : Visibility.Collapsed;
+            anyVisible |= sectionVisible;
+        }
+
+        NoResults.Text = anyVisible ? string.Empty : Loc.F("settings.search.empty", query);
+        NoResults.Visibility = anyVisible ? Visibility.Collapsed : Visibility.Visible;
+        Scroller.ScrollToTop();
+    }
+
+    private static bool Matches(string text, string[] words) =>
+        words.All(word => CultureInfo.InvariantCulture.CompareInfo.IndexOf(text, word, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0);
+
+    private static string SearchText(object root)
+    {
+        var text = new StringBuilder();
+        Collect(root, text);
+        return text.ToString();
+    }
+
+    private static void Collect(object node, StringBuilder text)
+    {
+        switch (node)
+        {
+            case string value:
+                text.Append(value).Append(' ');
+                return;
+            case TextBlock block:
+                text.Append(block.Text).Append(' ');
+                break;
+            case ComboBox combo:
+                foreach (var item in combo.Items) text.Append(item).Append(' ');
+                break;
+        }
+
+        if (node is FrameworkElement { Tag: string tag }) text.Append(tag).Append(' ');
+        if (node is FrameworkElement { ToolTip: string tip }) text.Append(tip).Append(' ');
+        if (node is DependencyObject element)
+        {
+            foreach (var child in LogicalTreeHelper.GetChildren(element)) Collect(child, text);
+        }
+    }
+
     private void OnBrowseFolderClick(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFolderDialog { Title = Loc.T("settings.dialog.folder"), InitialDirectory = _vm.ClipsFolder };
         if (dialog.ShowDialog(this) == true) _vm.ClipsFolder = dialog.FolderName;
     }
 
-    private async void OnBrowseSoundClick(object sender, RoutedEventArgs e)
+    private static SoundService Sounds => App.Instance.Sounds ?? (_fallbackSounds ??= new SoundService());
+
+    private static SoundService? _fallbackSounds;
+
+    private void OnBrowseSoundClick(object sender, RoutedEventArgs e)
+    {
+        if (SlotOf(sender) is { } slot) BrowseSound(slot);
+    }
+
+    private void OnBrowseSoundRequested(SoundSlot slot) =>
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            slot.ResyncSelection();
+            BrowseSound(slot);
+        });
+
+    private async void BrowseSound(SoundSlot slot)
     {
         var dialog = new OpenFileDialog { Title = Loc.T("settings.dialog.sound"), Filter = Loc.T("settings.dialog.sound.filter") };
         if (dialog.ShowDialog(this) != true) return;
 
-        var kind = Kind(sender);
         var error = await Sounds.PrepareAsync(dialog.FileName);
         if (error is not null)
         {
@@ -102,32 +263,19 @@ public partial class SettingsWindow : Window
         }
 
         _vm.SoundError = null;
-        SetSound(kind, dialog.FileName);
-    }
-
-    private static SoundService Sounds => App.Instance.Sounds ?? (_fallbackSounds ??= new SoundService());
-
-    private static SoundService? _fallbackSounds;
-
-    private void OnResetSoundClick(object sender, RoutedEventArgs e)
-    {
-        SetSound(Kind(sender), null);
+        slot.UseFile(dialog.FileName);
     }
 
     private void OnTestSoundClick(object sender, RoutedEventArgs e)
     {
-        var kind = Kind(sender);
-        var path = kind switch
-        {
-            ClipSound.Start => _vm.Recorder.StartSoundPath,
-            ClipSound.Saved => _vm.Recorder.SavedSoundPath,
-            _ => _vm.Recorder.StartupSoundPath,
-        };
-        Sounds.Play(kind, path, _vm.SoundVolume);
+        if (SlotOf(sender) is { } slot) Sounds.Play(slot.Kind, slot.Preset, slot.CustomPath, _vm.SoundVolume);
     }
+
+    private static SoundSlot? SlotOf(object sender) => (sender as FrameworkElement)?.Tag as SoundSlot;
 
     private async void OnSaveClick(object sender, RoutedEventArgs e)
     {
+        CommitCustomLength();
         _saved = true;
         _vm.ApplyTo(App.Instance.Settings);
         Close();
@@ -177,27 +325,4 @@ public partial class SettingsWindow : Window
         if (_vm.CapturingHotkey || _vm.CapturingTimelapseHotkey) EndHotkeyCapture();
         if (!_saved) _vm.Cancel();
     }
-
-    private void SetSound(ClipSound kind, string? path)
-    {
-        switch (kind)
-        {
-            case ClipSound.Start:
-                _vm.SetStartSound(path);
-                break;
-            case ClipSound.Saved:
-                _vm.SetSavedSound(path);
-                break;
-            default:
-                _vm.SetStartupSound(path);
-                break;
-        }
-    }
-
-    private static ClipSound Kind(object sender) => ((sender as FrameworkElement)?.Tag as string) switch
-    {
-        "start" => ClipSound.Start,
-        "saved" => ClipSound.Saved,
-        _ => ClipSound.Startup,
-    };
 }

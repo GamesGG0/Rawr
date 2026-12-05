@@ -1,0 +1,104 @@
+<UserControl x:Class="Rawr.Views.WhatsNewView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:Rawr.Localization">
+    <UserControl.Resources>
+        <Style x:Key="ItemIcon" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>
+            <Setter Property="FontSize" Value="20"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+            <Setter Property="Margin" Value="2,2,0,0"/>
+        </Style>
+        <Style x:Key="ItemTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="ItemBody" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="LineHeight" Value="19"/>
+            <Setter Property="Margin" Value="0,6,0,0"/>
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel MaxWidth="760" HorizontalAlignment="Left" Margin="0,0,12,12">
+            <TextBlock Text="{l:T whatsnew.intro}" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="2,0,0,18"/>
+
+            <Border Style="{StaticResource SettingTile}" Padding="20,18">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="44"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="&#xE8D6;" Style="{StaticResource ItemIcon}"/>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="{l:T whatsnew.sound.title}" Style="{StaticResource ItemTitle}"/>
+                        <TextBlock Text="{l:T whatsnew.sound.body}" Style="{StaticResource ItemBody}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border Style="{StaticResource SettingTile}" Padding="20,18">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="44"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="&#xE916;" Style="{StaticResource ItemIcon}"/>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="{l:T whatsnew.length.title}" Style="{StaticResource ItemTitle}"/>
+                        <TextBlock Text="{l:T whatsnew.length.body}" Style="{StaticResource ItemBody}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border Style="{StaticResource SettingTile}" Padding="20,18">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="44"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="&#xE765;" Style="{StaticResource ItemIcon}"/>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="{l:T whatsnew.hotkey.title}" Style="{StaticResource ItemTitle}"/>
+                        <TextBlock Text="{l:T whatsnew.hotkey.body}" Style="{StaticResource ItemBody}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border Style="{StaticResource SettingTile}" Padding="20,18">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="44"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="&#xE721;" Style="{StaticResource ItemIcon}"/>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="{l:T whatsnew.settings.title}" Style="{StaticResource ItemTitle}"/>
+                        <TextBlock Text="{l:T whatsnew.settings.body}" Style="{StaticResource ItemBody}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border Style="{StaticResource SettingTile}" Padding="20,18">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="44"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="&#xE945;" Style="{StaticResource ItemIcon}"/>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="{l:T whatsnew.quality.title}" Style="{StaticResource ItemTitle}"/>
+                        <TextBlock Text="{l:T whatsnew.quality.body}" Style="{StaticResource ItemBody}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Button Style="{StaticResource AccentButton}" Content="{l:T whatsnew.openSettings}" HorizontalAlignment="Left"
+                    Padding="18,8" Margin="0,10,0,0" Click="OnOpenSettingsClick"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

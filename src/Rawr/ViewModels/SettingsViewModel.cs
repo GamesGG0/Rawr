@@ -33,6 +33,9 @@ public sealed class SettingsViewModel : ObservableObject
     private bool _checkForUpdates;
     private bool _sendErrorReports;
     private string _updateStatus = string.Empty;
+    private string? _hotkeyError;
+    private string? _timelapseHotkeyError;
+    private bool _customClipLength;
 
     public SettingsViewModel(AppSettings settings, string hotkeyText)
     {
@@ -52,6 +55,17 @@ public sealed class SettingsViewModel : ObservableObject
         _timelapseHotkey = Services.HotkeyGesture.TryParse(settings.Recorder.TimelapseHotkey, out var lapse)
             ? lapse.ToString()
             : settings.Recorder.TimelapseHotkey;
+        ClipLengths =
+        [
+            .. RecorderSettings.ClipLengthPresets.Select(seconds => new Choice<int>(seconds, () => seconds < 120
+                ? Loc.F("settings.clipLength.seconds", seconds)
+                : Loc.F("settings.clipLength.minutes", seconds / 60))),
+            new Choice<int>(0, () => Loc.T("settings.clipLength.custom")),
+        ];
+        _customClipLength = !RecorderSettings.ClipLengthPresets.Contains(Recorder.SecondsBefore);
+        StartSound = new SoundSlot(Services.ClipSound.Start, Recorder.StartSoundPreset, Recorder.StartSoundPath);
+        SavedSound = new SoundSlot(Services.ClipSound.Saved, Recorder.SavedSoundPreset, Recorder.SavedSoundPath);
+        StartupSound = new SoundSlot(Services.ClipSound.Startup, Recorder.StartupSoundPreset, Recorder.StartupSoundPath);
         Loc.Instance.LanguageChanged += OnLanguageChanged;
     }
 
@@ -182,6 +196,10 @@ public sealed class SettingsViewModel : ObservableObject
 
     public string HotkeyDisplay => CapturingHotkey ? Loc.T("settings.hotkey.press") : Hotkey;
 
+    public string? HotkeyError { get => _hotkeyError; set => Set(ref _hotkeyError, value); }
+
+    public string? TimelapseHotkeyError { get => _timelapseHotkeyError; set => Set(ref _timelapseHotkeyError, value); }
+
     public string TimelapseHotkey
     {
         get => _timelapseHotkey;
@@ -215,18 +233,42 @@ public sealed class SettingsViewModel : ObservableObject
         }
     }
 
-    public double SecondsBefore
+    public IReadOnlyList<Choice<int>> ClipLengths { get; }
+
+    public Choice<int>? SelectedClipLength
     {
-        get => Recorder.SecondsBefore;
+        get => _customClipLength
+            ? ClipLengths[^1]
+            : ClipLengths.FirstOrDefault(o => o.Value == Recorder.SecondsBefore) ?? ClipLengths[^1];
         set
         {
-            Recorder.SecondsBefore = (int)Math.Round(value);
+            if (value is null) return;
+            _customClipLength = value.Value == 0;
+            if (!_customClipLength) Recorder.SecondsBefore = value.Value;
             OnPropertyChanged();
-            OnPropertyChanged(nameof(SecondsBeforeText));
+            OnPropertyChanged(nameof(IsCustomClipLength));
+            OnPropertyChanged(nameof(CustomClipSeconds));
         }
     }
 
-    public string SecondsBeforeText => FormatSeconds(Recorder.SecondsBefore);
+    public bool IsCustomClipLength => _customClipLength;
+
+    public string CustomClipSeconds
+    {
+        get => Recorder.SecondsBefore.ToString(CultureInfo.InvariantCulture);
+        set
+        {
+            if (int.TryParse(value?.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var seconds))
+            {
+                Recorder.SecondsBefore = RecorderSettings.ClampClipSeconds(seconds);
+            }
+
+            OnPropertyChanged();
+        }
+    }
+
+    public string ClipLengthRange =>
+        Loc.F("settings.clipLength.range", RecorderSettings.MinClipSeconds, RecorderSettings.MaxClipSeconds / 60);
 
     public double SecondsAfter
     {
@@ -306,6 +348,20 @@ public sealed class SettingsViewModel : ObservableObject
     }
 
     public string EncoderInfo { get => _encoderInfo; set => Set(ref _encoderInfo, value); }
+
+    public bool AutoAdjustQuality
+    {
+        get => Recorder.AutoAdjustQuality;
+        set
+        {
+            Recorder.AutoAdjustQuality = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(AutoQualityStatus));
+        }
+    }
+
+    public string? AutoQualityStatus =>
+        Recorder.AutoAdjustQuality && App.Instance.Recorder?.LoweredSummary is { } summary ? Loc.F("settings.autoQuality.now", summary) : null;
 
     public bool AutoGameFocus
     {
@@ -455,29 +511,13 @@ public sealed class SettingsViewModel : ObservableObject
         }
     }
 
-    public string StartupSoundText => SoundName(Recorder.StartupSoundPath);
+    public SoundSlot StartSound { get; }
 
-    public void SetStartupSound(string? path)
-    {
-        Recorder.StartupSoundPath = path;
-        OnPropertyChanged(nameof(StartupSoundText));
-    }
+    public SoundSlot SavedSound { get; }
 
-    public string StartSoundText => SoundName(Recorder.StartSoundPath);
+    public SoundSlot StartupSound { get; }
 
-    public string SavedSoundText => SoundName(Recorder.SavedSoundPath);
-
-    public void SetStartSound(string? path)
-    {
-        Recorder.StartSoundPath = path;
-        OnPropertyChanged(nameof(StartSoundText));
-    }
-
-    public void SetSavedSound(string? path)
-    {
-        Recorder.SavedSoundPath = path;
-        OnPropertyChanged(nameof(SavedSoundText));
-    }
+    public IEnumerable<SoundSlot> SoundSlots => [StartSound, SavedSound, StartupSound];
 
     public double SoundVolume
     {
@@ -523,6 +563,9 @@ public sealed class SettingsViewModel : ObservableObject
         settings.SendErrorReports = _sendErrorReports;
         Recorder.Hotkey = Hotkey;
         Recorder.TimelapseHotkey = TimelapseHotkey;
+        (Recorder.StartSound, Recorder.StartSoundPath) = (StartSound.Preset, StartSound.CustomPath);
+        (Recorder.SavedSound, Recorder.SavedSoundPath) = (SavedSound.Preset, SavedSound.CustomPath);
+        (Recorder.StartupSound, Recorder.StartupSoundPath) = (StartupSound.Preset, StartupSound.CustomPath);
         settings.Recorder = Recorder.Clone();
         Detach();
     }
@@ -558,10 +601,10 @@ public sealed class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(ReportsHint));
         OnPropertyChanged(nameof(HotkeyDisplay));
         OnPropertyChanged(nameof(TimelapseHotkeyDisplay));
-        OnPropertyChanged(nameof(StartSoundText));
-        OnPropertyChanged(nameof(SavedSoundText));
-        OnPropertyChanged(nameof(StartupSoundText));
-        OnPropertyChanged(nameof(SecondsBeforeText));
+        foreach (var slot in SoundSlots) slot.RefreshNames();
+        foreach (var length in ClipLengths) length.Refresh();
+        OnPropertyChanged(nameof(ClipLengthRange));
+        OnPropertyChanged(nameof(AutoQualityStatus));
         OnPropertyChanged(nameof(SecondsAfterText));
         OnPropertyChanged(nameof(StorageLimitText));
         DesktopDevices = WithDefault(DesktopDevices.Skip(1), DesktopAudioDevice);
@@ -580,9 +623,6 @@ public sealed class SettingsViewModel : ObservableObject
     private static string FormatSeconds(int seconds) => string.Create(CultureInfo.InvariantCulture, $"{seconds} s");
 
     private static string Percent(double value) => string.Create(Loc.Instance.Culture, $"{value * 100:0} %");
-
-    private static string SoundName(string? path) =>
-        string.IsNullOrWhiteSpace(path) ? Loc.T("settings.soundDefault") : Path.GetFileName(path);
 }
 
 public sealed record IconExample(System.Windows.Media.ImageSource Icon, string Name, string Hint);

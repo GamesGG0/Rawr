@@ -28,6 +28,8 @@ public sealed record GameTarget(string Executable, string Title, string WindowCl
 
 public sealed record GameFrame(byte[] Bgra, int Width, int Height, int Stride);
 
+public readonly record struct FrameCounters(long Composed, long Lagged, long Output, long Skipped);
+
 public sealed partial class ReplayRecorder : IDisposable
 {
     public const int MixTrack = 1;
@@ -93,6 +95,25 @@ public sealed partial class ReplayRecorder : IDisposable
                 {
                     return -1;
                 }
+            }
+        }
+    }
+
+    public FrameCounters? ReadFrameCounters()
+    {
+        lock (_sessionLock)
+        {
+            if (_replay is not { IsActive: true }) return null;
+            try
+            {
+                var stats = Obs.GetPerformanceStats();
+                return new FrameCounters(
+                    (long)stats.TotalComposedFrames, (long)stats.LaggedFrames, (long)stats.TotalOutputFrames, (long)stats.SkippedFrames);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn($"Could not read OBS performance counters: {ex.Message}");
+                return null;
             }
         }
     }

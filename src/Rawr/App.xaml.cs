@@ -423,6 +423,15 @@ public partial class App : Application
         {
             _tray?.Notify(Loc.T("rec.recovered.title"), Loc.T("rec.recovered.body"));
         };
+        Recorder.QualityChanged += change =>
+        {
+            if (change == QualityChange.Lowered && Recorder?.LoweredSummary is { } summary)
+            {
+                _tray?.Notify(Loc.T("adaptive.lowered.title"), Loc.F("adaptive.lowered.body", summary));
+            }
+
+            RefreshStatus();
+        };
         Recorder.NoCompatibleEncoder += details => MemeDialog.Present(
             MemeKind.NoCodecs, Loc.T("meme.noEncoder.title"), Loc.T("meme.noEncoder.recorder"), details, _shell);
         Recorder.GameHooked += hookedExe =>
@@ -604,7 +613,7 @@ public partial class App : Application
         _startupSoundPlayed = true;
         if (Environment.GetCommandLineArgs().Any(a => a.StartsWith("--debug-", StringComparison.Ordinal))) return;
         var settings = Settings.Recorder;
-        if (settings.PlayStartupSound) Sounds.Play(ClipSound.Startup, settings.StartupSoundPath, settings.SoundVolume);
+        if (settings.PlayStartupSound) Sounds.Play(ClipSound.Startup, settings.StartupSoundPreset, settings.StartupSoundPath, settings.SoundVolume);
     }
 
     private void PrepareCustomSounds()
@@ -643,7 +652,7 @@ public partial class App : Application
     private void OnSaveStarted(int secondsAfter)
     {
         var settings = Settings.Recorder;
-        if (settings.PlaySounds) Sounds?.Play(ClipSound.Start, settings.StartSoundPath, settings.SoundVolume);
+        if (settings.PlaySounds) Sounds?.Play(ClipSound.Start, settings.StartSoundPreset, settings.StartSoundPath, settings.SoundVolume);
         if (Overlay.Enabled)
         {
             if (secondsAfter > 3) Overlay.ShowCountdown(secondsAfter);
@@ -673,7 +682,7 @@ public partial class App : Application
         path = NameClip(path, source);
         ClipSourceStore.Write(path, source);
         var settings = Settings.Recorder;
-        if (settings.PlaySounds) Sounds?.Play(ClipSound.Saved, settings.SavedSoundPath, settings.SoundVolume);
+        if (settings.PlaySounds) Sounds?.Play(ClipSound.Saved, settings.SavedSoundPreset, settings.SavedSoundPath, settings.SoundVolume);
 
         if (Overlay.Enabled)
         {

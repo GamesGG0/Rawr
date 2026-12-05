@@ -18,6 +18,8 @@ public enum ShellPage
     Clips,
     Favorites,
     Scene,
+    WhatsNew,
+    Summary,
 }
 
 public partial class ShellWindow : Window
@@ -92,6 +94,8 @@ public partial class ShellWindow : Window
         NavClips.IsChecked = page == ShellPage.Clips;
         NavFavorites.IsChecked = page == ShellPage.Favorites;
         NavScene.IsChecked = page == ShellPage.Scene;
+        NavWhatsNew.IsChecked = page == ShellPage.WhatsNew;
+        NavSummary.IsChecked = page == ShellPage.Summary;
         _syncing = false;
 
         PageHost.Content = page switch
@@ -99,6 +103,8 @@ public partial class ShellWindow : Window
             ShellPage.Clips => new ClipsView(favoritesOnly: false),
             ShellPage.Favorites => new ClipsView(favoritesOnly: true),
             ShellPage.Scene => new SceneView(),
+            ShellPage.WhatsNew => new WhatsNewView(),
+            ShellPage.Summary => new SummaryView(),
             _ => new HomeView(),
         };
         UpdatePageTitle();
@@ -117,6 +123,8 @@ public partial class ShellWindow : Window
         ShellPage.Clips => "nav.clips",
         ShellPage.Favorites => "nav.favorites",
         ShellPage.Scene => "scene.title",
+        ShellPage.WhatsNew => "nav.whatsNew",
+        ShellPage.Summary => "home.summary",
         _ => "nav.home",
     });
 
@@ -254,6 +262,8 @@ public partial class ShellWindow : Window
         if (ReferenceEquals(sender, NavClips)) Navigate(ShellPage.Clips);
         else if (ReferenceEquals(sender, NavFavorites)) Navigate(ShellPage.Favorites);
         else if (ReferenceEquals(sender, NavScene)) Navigate(ShellPage.Scene);
+        else if (ReferenceEquals(sender, NavWhatsNew)) Navigate(ShellPage.WhatsNew);
+        else if (ReferenceEquals(sender, NavSummary)) Navigate(ShellPage.Summary);
         else Navigate(ShellPage.Home);
     }
 
@@ -362,6 +372,14 @@ public partial class ShellWindow : Window
                 break;
             case "favorites":
                 Navigate(ShellPage.Favorites);
+                break;
+            case "whatsnew":
+                await Task.Delay(500);
+                Navigate(ShellPage.WhatsNew);
+                break;
+            case "summary":
+                await Task.Delay(500);
+                Navigate(ShellPage.Summary);
                 break;
             case "scene":
                 await Task.Delay(500);

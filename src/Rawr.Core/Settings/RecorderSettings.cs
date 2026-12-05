@@ -28,8 +28,23 @@ public enum RecordingEncoder
     Cpu,
 }
 
+public enum SoundPreset
+{
+    Chime,
+
+    None,
+
+    Custom,
+}
+
 public sealed class RecorderSettings
 {
+    public const int MinClipSeconds = 5;
+
+    public const int MaxClipSeconds = 600;
+
+    public static IReadOnlyList<int> ClipLengthPresets { get; } = [60, 120, 300, 600];
+
     public bool Enabled { get; set; } = true;
 
     public string Hotkey { get; set; } = "F8";
@@ -38,7 +53,7 @@ public sealed class RecorderSettings
 
     public int TimelapseSpeed { get; set; } = 30;
 
-    public int SecondsBefore { get; set; } = 30;
+    public int SecondsBefore { get; set; } = 60;
 
     public int SecondsAfter { get; set; } = 0;
 
@@ -51,6 +66,8 @@ public sealed class RecorderSettings
     public RecordingQuality Quality { get; set; } = RecordingQuality.Normal;
 
     public RecordingEncoder Encoder { get; set; } = RecordingEncoder.Auto;
+
+    public bool AutoAdjustQuality { get; set; }
 
     public bool AutoGameFocus { get; set; } = true;
 
@@ -117,6 +134,21 @@ public sealed class RecorderSettings
 
     public string? SavedSoundPath { get; set; }
 
+    public SoundPreset? StartupSound { get; set; }
+
+    public SoundPreset? StartSound { get; set; }
+
+    public SoundPreset? SavedSound { get; set; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public SoundPreset StartupSoundPreset => ResolveSound(StartupSound, StartupSoundPath, SoundPreset.Chime);
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public SoundPreset StartSoundPreset => ResolveSound(StartSound, StartSoundPath, SoundPreset.Chime);
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public SoundPreset SavedSoundPreset => ResolveSound(SavedSound, SavedSoundPath, SoundPreset.Chime);
+
     public double SoundVolume { get; set; } = 0.6;
 
     public double StorageLimitGb { get; set; }
@@ -133,6 +165,19 @@ public sealed class RecorderSettings
         RecordingQuality.Normal => 23,
         _ => 27,
     };
+
+    public static int ClampClipSeconds(int seconds) => Math.Clamp(seconds, MinClipSeconds, MaxClipSeconds);
+
+    public static SoundPreset ResolveSound(SoundPreset? chosen, string? customPath, SoundPreset fallback)
+    {
+        var hasFile = !string.IsNullOrWhiteSpace(customPath);
+        return chosen switch
+        {
+            null => hasFile ? SoundPreset.Custom : fallback,
+            SoundPreset.Custom when !hasFile => fallback,
+            _ => chosen.Value,
+        };
+    }
 
     public RecorderSettings Clone()
     {
