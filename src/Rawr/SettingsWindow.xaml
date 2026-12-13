@@ -567,6 +567,7 @@
                                 </Grid>
                             </StackPanel>
                         </Border>
+
                     </StackPanel>
 
                     <StackPanel Style="{StaticResource SettingsSection}">

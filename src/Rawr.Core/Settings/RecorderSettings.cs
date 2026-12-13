@@ -144,6 +144,8 @@ public sealed class RecorderSettings
 
     public double MicrophoneVolume { get; set; } = 1.0;
 
+    public List<CustomAudioSource> CustomAudio { get; set; } = [];
+
     public bool PlaySounds { get; set; } = true;
 
     public bool PlayStartupSound { get; set; } = true;
@@ -203,6 +205,7 @@ public sealed class RecorderSettings
     {
         var copy = (RecorderSettings)MemberwiseClone();
         copy.Screens = [.. Screens];
+        copy.CustomAudio = [.. CustomAudio.Select(s => s.Clone())];
         return copy;
     }
 
@@ -225,5 +228,6 @@ public sealed class RecorderSettings
         || CaptureDesktopAudio != other.CaptureDesktopAudio
         || DesktopAudioDevice != other.DesktopAudioDevice
         || CaptureMicrophone != other.CaptureMicrophone
-        || MicrophoneDevice != other.MicrophoneDevice;
+        || MicrophoneDevice != other.MicrophoneDevice
+        || !CustomAudioSource.SameCaptures(CustomAudio, other.CustomAudio);
 }

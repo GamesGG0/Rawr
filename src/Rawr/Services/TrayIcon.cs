@@ -9,12 +9,18 @@ public sealed class TrayIcon : IDisposable
     private readonly NotifyIcon _icon;
     private Icon _current;
     private Action? _balloonClick;
+    private IReadOnlyList<TrayMenuItem> _items = [];
+    private TrayMenuWindow? _menu;
 
     public TrayIcon(Icon icon)
     {
         _current = icon;
         _icon = new NotifyIcon { Icon = icon, Text = "Rawr", Visible = true };
         _icon.DoubleClick += (_, _) => OpenHomeRequested?.Invoke();
+        _icon.MouseUp += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Right) ShowMenu();
+        };
         _icon.BalloonTipClicked += (_, _) =>
         {
             var action = _balloonClick;
@@ -57,32 +63,35 @@ public sealed class TrayIcon : IDisposable
         var text = $"Rawr — {status}";
         _icon.Text = text.Length > 127 ? text[..127] : text;
 
-        var menu = new ContextMenuStrip { ShowImageMargin = false };
-        var save = menu.Items.Add($"{Loc.T("tray.saveNow")}  ({hotkey})", null, (_, _) => SaveRequested?.Invoke());
-        save.Enabled = state == RecorderState.Recording;
-        var lapse = menu.Items.Add($"{Loc.T(timelapse ? "tray.timelapse.stop" : "tray.timelapse.start")}  ({timelapseHotkey})", null,
-            (_, _) => TimelapseRequested?.Invoke());
-        lapse.Enabled = state == RecorderState.Recording || timelapse;
+        var items = new List<TrayMenuItem>
+        {
+            new($"{Loc.T("tray.saveNow")}  ({hotkey})", () => SaveRequested?.Invoke(), state == RecorderState.Recording),
+            new($"{Loc.T(timelapse ? "tray.timelapse.stop" : "tray.timelapse.start")}  ({timelapseHotkey})", () => TimelapseRequested?.Invoke(),
+                state == RecorderState.Recording || timelapse),
+        };
         if (longHotkey is not null || longRecording)
         {
-            var longItem = menu.Items.Add($"{Loc.T(longRecording ? "tray.long.stop" : "tray.long.start")}  ({longHotkey})", null,
-                (_, _) => LongRecordingRequested?.Invoke());
-            longItem.Enabled = state == RecorderState.Recording || longRecording;
+            items.Add(new($"{Loc.T(longRecording ? "tray.long.stop" : "tray.long.start")}  ({longHotkey})", () => LongRecordingRequested?.Invoke(),
+                state == RecorderState.Recording || longRecording));
         }
-        menu.Items.Add(new ToolStripSeparator());
-        var gallery = menu.Items.Add(Loc.T("tray.openGallery"), null, (_, _) => OpenGalleryRequested?.Invoke());
-        gallery.Font = new Font(gallery.Font, FontStyle.Bold);
-        menu.Items.Add(Loc.T("tray.openEditor"), null, (_, _) => OpenEditorRequested?.Invoke());
-        menu.Items.Add(Loc.T("tray.openFolder"), null, (_, _) => OpenFolderRequested?.Invoke());
-        menu.Items.Add(Loc.T("tray.settings"), null, (_, _) => SettingsRequested?.Invoke());
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(Loc.T(state is RecorderState.Off or RecorderState.Error ? "tray.resume" : "tray.pause"), null,
-            (_, _) => ToggleRecordingRequested?.Invoke());
-        menu.Items.Add(Loc.T("tray.exit"), null, (_, _) => ExitRequested?.Invoke());
 
-        var old = _icon.ContextMenuStrip;
-        _icon.ContextMenuStrip = menu;
-        old?.Dispose();
+        items.Add(TrayMenuItem.Separator);
+        items.Add(new(Loc.T("tray.openGallery"), () => OpenGalleryRequested?.Invoke(), Bold: true));
+        items.Add(new(Loc.T("tray.openEditor"), () => OpenEditorRequested?.Invoke()));
+        items.Add(new(Loc.T("tray.openFolder"), () => OpenFolderRequested?.Invoke()));
+        items.Add(new(Loc.T("tray.settings"), () => SettingsRequested?.Invoke()));
+        items.Add(TrayMenuItem.Separator);
+        items.Add(new(Loc.T(state is RecorderState.Off or RecorderState.Error ? "tray.resume" : "tray.pause"), () => ToggleRecordingRequested?.Invoke()));
+        items.Add(new(Loc.T("tray.exit"), () => ExitRequested?.Invoke()));
+        _items = items;
+    }
+
+    public void ShowMenu(System.Drawing.Point? at = null)
+    {
+        if (_menu is { IsLoaded: true }) _menu.Close();
+        _menu = new TrayMenuWindow(_items);
+        _menu.Closed += (_, _) => _menu = null;
+        _menu.ShowAt(at ?? Control.MousePosition);
     }
 
     public void SetIcon(Icon icon)
@@ -102,7 +111,7 @@ public sealed class TrayIcon : IDisposable
     public void Dispose()
     {
         _icon.Visible = false;
-        _icon.ContextMenuStrip?.Dispose();
+        _menu?.Close();
         _icon.Dispose();
         _current.Dispose();
     }

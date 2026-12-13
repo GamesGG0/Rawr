@@ -37,6 +37,8 @@ public sealed partial class ReplayRecorder : IDisposable
     public const int PcTrack = 2;
     public const int MicrophoneTrack = 3;
     public const int DiscordTrack = 4;
+    public const int CustomTrack = 5;
+    private const uint CustomFirstChannel = 10;
 
     private static readonly ObsBoundsType ScaleInner = (ObsBoundsType)2;
 
@@ -479,6 +481,7 @@ public sealed partial class ReplayRecorder : IDisposable
                     window.SetCaptureAudio(true);
                     window.SetAudioTracks(MixTrack, PcTrack);
                     window.Volume = (float)Math.Clamp(options.DesktopVolume, 0, 3);
+                    RegisterAudio(AudioKeys.Pc, window);
                 }
 
                 _windowItem = scene.AddSource(window, item =>
@@ -541,6 +544,7 @@ public sealed partial class ReplayRecorder : IDisposable
             {
                 game.SetAudioTracks(MixTrack, PcTrack);
                 game.Volume = (float)Math.Clamp(options.DesktopVolume, 0, 3);
+                RegisterAudio(AudioKeys.Pc, game);
             }
             else if (options.CaptureDesktopAudio)
             {
@@ -548,6 +552,7 @@ public sealed partial class ReplayRecorder : IDisposable
                 desktop.SetAudioTracks(MixTrack, PcTrack);
                 desktop.Volume = (float)Math.Clamp(options.DesktopVolume, 0, 3);
                 Obs.SetOutputSource(1, desktop);
+                RegisterAudio(AudioKeys.Pc, desktop);
             }
 
             if (options.CaptureDiscord)
@@ -557,6 +562,7 @@ public sealed partial class ReplayRecorder : IDisposable
                 else discord.SetAudioTracks(DiscordTrack);
                 discord.Volume = (float)Math.Clamp(options.DiscordVolume, 0, 3);
                 Obs.SetOutputSource(3, discord);
+                RegisterAudio(AudioKeys.Discord, discord);
             }
 
             if (options.CaptureMicrophone)
@@ -565,6 +571,28 @@ public sealed partial class ReplayRecorder : IDisposable
                 mic.SetAudioTracks(MixTrack, MicrophoneTrack);
                 mic.Volume = (float)Math.Clamp(options.MicrophoneVolume, 0, 3);
                 Obs.SetOutputSource(2, mic);
+                RegisterAudio(AudioKeys.Mic, mic);
+            }
+
+            var custom = options.CustomAudio
+                .Select((entry, index) => (entry, index))
+                .Where(c => Rawr.Core.Settings.CustomAudioSource.IsUsable(c.entry))
+                .Take(Rawr.Core.Settings.CustomAudioSource.MaxSources)
+                .ToList();
+            for (var i = 0; i < custom.Count; i++)
+            {
+                var (entry, entryIndex) = custom[i];
+                var label = string.IsNullOrWhiteSpace(entry.Name) ? $"Extra {i + 1}" : entry.Name;
+                ObsKit.NET.Sources.Source source = entry.Kind switch
+                {
+                    Rawr.Core.Settings.CustomAudioKind.Application => Own(ApplicationAudioCapture.FromExecutable(entry.Target, label)),
+                    Rawr.Core.Settings.CustomAudioKind.Output => Own(AudioOutputCapture.FromDevice(entry.Target, label)),
+                    _ => Own(AudioInputCapture.FromDevice(entry.Target, label)),
+                };
+                source.SetAudioTracks(MixTrack, CustomTrack);
+                source.Volume = (float)Math.Clamp(entry.Volume, 0, 3);
+                Obs.SetOutputSource(CustomFirstChannel + (uint)i, source);
+                RegisterAudio(AudioKeys.Custom(entryIndex), source);
             }
 
             var video = CreateVideoEncoder(options);
@@ -580,6 +608,7 @@ public sealed partial class ReplayRecorder : IDisposable
             _audioEncoders.Add(AudioEncoder.CreateAac(Title(1), options.AudioBitrateKbps, mixerIdx: PcTrack - 1));
             _audioEncoders.Add(AudioEncoder.CreateAac(Title(2), options.AudioBitrateKbps, mixerIdx: MicrophoneTrack - 1));
             if (options.CaptureDiscord) _audioEncoders.Add(AudioEncoder.CreateAac(Title(3), options.AudioBitrateKbps, mixerIdx: DiscordTrack - 1));
+            if (custom.Count > 0) _audioEncoders.Add(AudioEncoder.CreateAac(Title(4), options.AudioBitrateKbps, mixerIdx: CustomTrack - 1));
             _videoEncoder = video;
 
             _replay = new ReplayBuffer("Rawr Replay", Math.Max(1, options.BufferSeconds), options.BufferMaxMegabytes)
@@ -655,6 +684,7 @@ public sealed partial class ReplayRecorder : IDisposable
         if (_obs is not null)
         {
             for (uint channel = 0; channel <= 3; channel++) Obs.ClearOutputSource(channel);
+            for (uint channel = CustomFirstChannel; channel < CustomFirstChannel + Rawr.Core.Settings.CustomAudioSource.MaxSources; channel++) Obs.ClearOutputSource(channel);
         }
 
         lock (_sessionLock)
@@ -665,6 +695,8 @@ public sealed partial class ReplayRecorder : IDisposable
 
     private void ReleaseSessionObjects()
     {
+        ReleaseMeters();
+        lock (_audioGate) _audioSources.Clear();
         for (var i = _session.Count - 1; i >= 0; i--)
         {
             try
@@ -703,6 +735,92 @@ public sealed partial class ReplayRecorder : IDisposable
         };
         EncoderDescription = description;
         return encoder;
+    }
+
+    private readonly object _audioGate = new();
+    private readonly Dictionary<string, List<ObsKit.NET.Sources.Source>> _audioSources = [];
+    private readonly Dictionary<string, (ObsKit.NET.Audio.AudioMeter Meter, float[] Level)> _meters = [];
+    private bool _metering;
+
+    private void RegisterAudio(string key, ObsKit.NET.Sources.Source source)
+    {
+        lock (_audioGate)
+        {
+            if (!_audioSources.TryGetValue(key, out var list)) _audioSources[key] = list = [];
+            list.Add(source);
+            if (_metering && list.Count == 1) AttachMeter(key, source);
+        }
+    }
+
+    public void SetAudioVolume(string key, double volume)
+    {
+        lock (_audioGate)
+        {
+            if (!_audioSources.TryGetValue(key, out var list)) return;
+            foreach (var source in list) source.Volume = (float)Math.Clamp(volume, 0, 3);
+        }
+    }
+
+    public void SetMetering(bool enabled)
+    {
+        lock (_audioGate)
+        {
+            if (_metering == enabled) return;
+            _metering = enabled;
+            if (!enabled)
+            {
+                ReleaseMeters();
+                return;
+            }
+
+            foreach (var (key, list) in _audioSources) AttachMeter(key, list[0]);
+        }
+    }
+
+    public float AudioLevelDb(string key)
+    {
+        lock (_audioGate) return _meters.TryGetValue(key, out var meter) ? meter.Level[0] : float.NegativeInfinity;
+    }
+
+    private void AttachMeter(string key, ObsKit.NET.Sources.Source source)
+    {
+        try
+        {
+            var level = new[] { float.NegativeInfinity };
+            var meter = new ObsKit.NET.Audio.AudioMeter(ObsKit.NET.Audio.FaderType.Log);
+            meter.LevelsUpdated += (_, levels) => level[0] = levels.Peak.Count == 0 ? float.NegativeInfinity : levels.Peak.Max();
+            if (!meter.AttachSource(source))
+            {
+                meter.Dispose();
+                return;
+            }
+
+            _meters[key] = (meter, level);
+        }
+        catch (Exception ex)
+        {
+            Log.Warn($"Could not meter an audio source: {ex.Message}");
+        }
+    }
+
+    private void ReleaseMeters()
+    {
+        lock (_audioGate)
+        {
+            foreach (var (meter, _) in _meters.Values)
+            {
+                try
+                {
+                    meter.Dispose();
+                }
+                catch (Exception ex)
+                {
+                    Log.Warn($"Could not release an audio meter: {ex.Message}");
+                }
+            }
+
+            _meters.Clear();
+        }
     }
 
     private T Own<T>(T disposable)

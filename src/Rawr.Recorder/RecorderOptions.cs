@@ -67,9 +67,11 @@ public sealed record RecorderOptions
 
     public double MicrophoneVolume { get; init; } = 1.0;
 
+    public IReadOnlyList<Rawr.Core.Settings.CustomAudioSource> CustomAudio { get; init; } = [];
+
     public int AudioBitrateKbps { get; init; } = 192;
 
-    public string[] TrackTitles { get; init; } = ["Mix", "Desktop", "Mic", "Discord"];
+    public string[] TrackTitles { get; init; } = ["Mix", "Desktop", "Mic", "Discord", "Extra"];
 
     internal bool SameVideo(RecorderOptions other) =>
         BaseWidth == other.BaseWidth && BaseHeight == other.BaseHeight

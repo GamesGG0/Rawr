@@ -102,7 +102,7 @@ public partial class ShellWindow : Window
         {
             ShellPage.Clips => new ClipsView(favoritesOnly: false),
             ShellPage.Favorites => new ClipsView(favoritesOnly: true),
-            ShellPage.Scene => new SceneView(),
+            ShellPage.Scene => new SourcesView(),
             ShellPage.WhatsNew => new WhatsNewView(),
             ShellPage.Summary => new SummaryView(),
             _ => new HomeView(),
@@ -122,7 +122,7 @@ public partial class ShellWindow : Window
     {
         ShellPage.Clips => "nav.clips",
         ShellPage.Favorites => "nav.favorites",
-        ShellPage.Scene => "scene.title",
+        ShellPage.Scene => "nav.scene",
         ShellPage.WhatsNew => "nav.whatsNew",
         ShellPage.Summary => "home.summary",
         _ => "nav.home",
@@ -395,10 +395,31 @@ public partial class ShellWindow : Window
                 await Task.Delay(500);
                 Navigate(ShellPage.Summary);
                 break;
+            case "audio":
+                await Task.Delay(500);
+                Navigate(ShellPage.Scene);
+                if (PageHost.Content is SourcesView sources)
+                {
+                    sources.ShowAudio();
+                    if (args.Contains("--debug-audio-menu"))
+                    {
+                        await Task.Delay(800);
+                        sources.DebugOpenAddMenu();
+                    }
+                }
+
+                if (args.Contains("--debug-tray-menu"))
+                {
+                    await Task.Delay(800);
+                    App.Instance.DebugShowTrayMenu(new System.Drawing.Point((int)Left + 700, (int)Top + 300));
+                }
+
+                await Task.Delay(int.TryParse(Get("--debug-scene-wait"), out var audioWait) ? audioWait : 3500);
+                break;
             case "scene":
                 await Task.Delay(500);
                 Navigate(ShellPage.Scene);
-                if (int.TryParse(Get("--debug-scene-select"), out var layerIndex) && PageHost.Content is SceneView scene)
+                if (int.TryParse(Get("--debug-scene-select"), out var layerIndex) && PageHost.Content is SourcesView { Scene: var scene })
                 {
                     await Task.Delay(300);
                     scene.DebugSelect(layerIndex);

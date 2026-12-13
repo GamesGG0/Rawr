@@ -65,6 +65,10 @@ public partial class App : Application
 
     public event Action? StreakChanged;
 
+    public event Action? AudioSettingsChanged;
+
+    internal void DebugShowTrayMenu(System.Drawing.Point at) => _tray?.ShowMenu(at);
+
     public string HotkeyText => HotkeyGesture.TryParse(Settings.Recorder.Hotkey, out var gesture) ? gesture.ToString() : Settings.Recorder.Hotkey;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -353,6 +357,7 @@ public partial class App : Application
         await Clips.RefreshAsync();
         UpdateGameDetector();
         if (Recorder is not null) await Recorder.ApplyAsync(Settings.Recorder);
+        AudioSettingsChanged?.Invoke();
     }
 
     public async void ShowCaptureSource()

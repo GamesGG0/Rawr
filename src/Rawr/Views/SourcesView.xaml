@@ -1,0 +1,24 @@
+<UserControl x:Class="Rawr.Views.SourcesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:Rawr.Localization"
+             xmlns:v="clr-namespace:Rawr.Views">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Border Style="{StaticResource SegmentHost}" HorizontalAlignment="Left" Margin="0,0,0,14">
+            <StackPanel Orientation="Horizontal">
+                <RadioButton x:Name="SceneTab" Style="{StaticResource Segment}" GroupName="SourcesTab" Content="{l:T sources.tab.scene}"
+                             IsChecked="True" Checked="OnTabChecked"/>
+                <RadioButton x:Name="AudioTab" Style="{StaticResource Segment}" GroupName="SourcesTab" Content="{l:T sources.tab.audio}"
+                             Checked="OnTabChecked"/>
+            </StackPanel>
+        </Border>
+
+        <v:SceneView x:Name="SceneEditor" Grid.Row="1"/>
+        <v:AudioSourcesView x:Name="AudioEditor" Grid.Row="1" Visibility="Collapsed"/>
+    </Grid>
+</UserControl>

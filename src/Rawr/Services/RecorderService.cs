@@ -330,7 +330,11 @@ public sealed class RecorderService : IDisposable
         if (previous.RequiresRestart(settings) || previous.AutoAdjustQuality != settings.AutoAdjustQuality) _governor.Reset();
         _lastCounters = null;
         if (previous.RequiresRestart(settings)) _backlog.Reset();
-        if (!forceRestart && running && !previous.RequiresRestart(settings) && !restoreQuality) return;
+        if (!forceRestart && running && !previous.RequiresRestart(settings) && !restoreQuality)
+        {
+            ApplyLiveVolumes(settings);
+            return;
+        }
 
         if (!settings.Enabled)
         {
@@ -369,6 +373,20 @@ public sealed class RecorderService : IDisposable
     }
 
     public Func<uint, uint, IReadOnlyList<OverlaySpec>>? OverlayProvider { get; set; }
+
+    public void SetAudioVolume(string key, double volume) => _recorder.SetAudioVolume(key, volume);
+
+    public void SetMetering(bool enabled) => _recorder.SetMetering(enabled);
+
+    public float AudioLevelDb(string key) => _recorder.AudioLevelDb(key);
+
+    private void ApplyLiveVolumes(RecorderSettings settings)
+    {
+        _recorder.SetAudioVolume(AudioKeys.Pc, settings.DesktopVolume);
+        _recorder.SetAudioVolume(AudioKeys.Mic, settings.MicrophoneVolume);
+        _recorder.SetAudioVolume(AudioKeys.Discord, settings.DiscordVolume);
+        for (var i = 0; i < settings.CustomAudio.Count; i++) _recorder.SetAudioVolume(AudioKeys.Custom(i), settings.CustomAudio[i].Volume);
+    }
 
     public (uint Width, uint Height) CanvasSize
     {
@@ -708,12 +726,14 @@ public sealed class RecorderService : IDisposable
             CaptureMicrophone = settings.CaptureMicrophone,
             MicrophoneDevice = string.IsNullOrWhiteSpace(settings.MicrophoneDevice) ? "default" : settings.MicrophoneDevice,
             MicrophoneVolume = settings.MicrophoneVolume,
+            CustomAudio = settings.CustomAudio,
             TrackTitles =
             [
                 Loc.T("track.mix"),
                 Loc.T(settings.UsesGameAudio ? "track.game" : "track.desktop"),
                 Loc.T("track.mic"),
                 TrackNames.Discord,
+                Loc.T("track.custom"),
             ],
         };
     }
