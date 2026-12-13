@@ -676,13 +676,10 @@ public partial class App : Application
     public async Task InstallUpdateAsync()
     {
         if (_installingUpdate || Updates.Available is not { } update) return;
-        var text = Loc.F("update.confirm", update.Version.ToString(3), UpdateService.CurrentVersionText);
         var owner = Windows.OfType<Window>().FirstOrDefault(w => w.IsActive && w.IsVisible)
                     ?? (_shell is { IsVisible: true } ? _shell : null);
-        var answer = owner is null
-            ? MessageBox.Show(text, "Rawr", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Yes)
-            : MessageBox.Show(owner, text, "Rawr", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Yes);
-        if (answer == MessageBoxResult.No)
+        var answer = UpdatePromptWindow.Ask(update.Version.ToString(3), UpdateService.CurrentVersionText, owner);
+        if (answer == UpdateChoice.Skip)
         {
             Settings.SkippedVersion = update.Version.ToString(3);
             Settings.Save();
@@ -690,7 +687,7 @@ public partial class App : Application
             return;
         }
 
-        if (answer != MessageBoxResult.Yes) return;
+        if (answer != UpdateChoice.Install) return;
         _installingUpdate = true;
         try
         {

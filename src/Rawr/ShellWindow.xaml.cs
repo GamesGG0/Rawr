@@ -331,6 +331,15 @@ public partial class ShellWindow : Window
             picker.Close();
         }
 
+        if (Get("--debug-update-prompt") is { } promptShot)
+        {
+            var prompt = new UpdatePromptWindow("0.9.15", "0.9.14") { Owner = this };
+            prompt.Show();
+            await Task.Delay(500);
+            EditorView.CaptureWindow(prompt, promptShot);
+            prompt.Close();
+        }
+
         if (!args.Any(a => a is "--debug-page" or "--debug-shell-screenshot" or "--debug-gallery-scroll")) return;
 
         if (Get("--debug-fake-game") is { } fakeGame)
