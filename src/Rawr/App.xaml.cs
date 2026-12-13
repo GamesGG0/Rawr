@@ -219,8 +219,15 @@ public partial class App : Application
         return true;
     }
 
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        if (_singleInstance is not null) Reporter?.EndSession();
+        base.OnSessionEnding(e);
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
+        if (_singleInstance is not null) Reporter?.EndSession();
         _games?.Dispose();
         _discord?.Dispose();
         _tray?.Dispose();
@@ -231,7 +238,6 @@ public partial class App : Application
         Recorder?.Dispose();
         Scene?.SaveNow();
         Settings.Save();
-        if (_singleInstance is not null) Reporter?.EndSession();
         _singleInstance?.Dispose();
         base.OnExit(e);
     }

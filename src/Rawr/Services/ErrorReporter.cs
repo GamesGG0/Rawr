@@ -48,8 +48,15 @@ public sealed partial class ErrorReporter
                 var started = File.GetLastWriteTime(marker);
                 var previous = Log.Tail(40);
                 var windows = WindowsCrashRecord(started);
-                Log.Warn($"Rawr closed unexpectedly last time{(windows is null ? string.Empty : $": {windows}")}");
-                Report("Rawr closed unexpectedly" + (windows is null ? string.Empty : $": {windows}"), null, fatal: false, previous);
+                if (windows is null && WindowsShutDownSince(started))
+                {
+                    Log.Info("Windows shut down while Rawr was running");
+                }
+                else
+                {
+                    Log.Warn($"Rawr closed unexpectedly last time{(windows is null ? string.Empty : $": {windows}")}");
+                    Report("Rawr closed unexpectedly" + (windows is null ? string.Empty : $": {windows}"), null, fatal: false, previous);
+                }
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(marker)!);
@@ -68,6 +75,23 @@ public sealed partial class ErrorReporter
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+        }
+    }
+
+    private static bool WindowsShutDownSince(DateTime since)
+    {
+        try
+        {
+            var from = since.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture);
+            var query = new System.Diagnostics.Eventing.Reader.EventLogQuery("System", System.Diagnostics.Eventing.Reader.PathType.LogName,
+                $"*[System[(EventID=1074 or EventID=6006) and TimeCreated[@SystemTime>='{from}']]]");
+            using var reader = new System.Diagnostics.Eventing.Reader.EventLogReader(query);
+            using var record = reader.ReadEvent();
+            return record is not null;
+        }
+        catch (Exception ex) when (ex is System.Diagnostics.Eventing.Reader.EventLogException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            return false;
         }
     }
 
