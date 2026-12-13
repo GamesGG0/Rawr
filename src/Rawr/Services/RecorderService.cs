@@ -417,6 +417,10 @@ public sealed class RecorderService : IDisposable
 
             var saving = await RunGatedAsync(() => Task.FromResult(_recorder.BeginSave()));
             var path = await saving;
+            if (ToolLocator.FindFfmpeg() is { } ffmpeg && ToolLocator.FindFfprobe() is { } ffprobe)
+            {
+                await ClipSync.FixAsync(ffmpeg, ffprobe, path);
+            }
 
             var limit = ClipStorage.GigabytesToBytes(_settings.StorageLimitGb);
             if (limit > 0)
