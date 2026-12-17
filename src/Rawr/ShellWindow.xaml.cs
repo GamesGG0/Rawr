@@ -159,7 +159,7 @@ public partial class ShellWindow : Window
         var settings = app.Settings.Recorder;
         RecDetail.Text = Loc.F("side.rec.detail", app.HotkeyText, settings.SecondsBefore + settings.SecondsAfter);
         RecSource.Text = state == RecorderState.Error
-            ? recorder?.Error ?? string.Empty
+            ? Loc.F("side.rec.problem", RecorderHelpWindow.TitleOf(recorder?.Problem?.Kind ?? Core.Diagnostics.RecorderProblemKind.Unknown))
             : app.CurrentGame is { } game ? Loc.F("side.rec.game", game.DisplayName) : Loc.T("side.rec.screen");
         if (recorder is { IsLongRecording: true })
         {
@@ -176,7 +176,10 @@ public partial class ShellWindow : Window
             _timelapseClock.Stop();
         }
 
-        RecSource.ToolTip = RecSource.Text;
+        RecSource.ToolTip = state == RecorderState.Error && recorder?.Error is { } error ? error : RecSource.Text;
+        var wrap = state == RecorderState.Error && recorder is { IsLongRecording: false, IsTimelapseRunning: false };
+        RecSource.TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap;
+        RecSource.TextTrimming = wrap ? TextTrimming.None : TextTrimming.CharacterEllipsis;
 
         var paused = state is RecorderState.Off or RecorderState.Error;
         RecToggle.Content = paused ? "" : "";
@@ -274,7 +277,11 @@ public partial class ShellWindow : Window
 
     private void OnSettingsClick(object sender, RoutedEventArgs e) => App.Instance.ShowSettings();
 
-    private void OnCaptureSourceClick(object sender, System.Windows.Input.MouseButtonEventArgs e) => App.Instance.ShowCaptureSource();
+    private void OnCaptureSourceClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (App.Instance.Recorder is { State: RecorderState.Error }) RecorderHelpWindow.Open(this);
+        else App.Instance.ShowCaptureSource();
+    }
 
     private void OnAboutClick(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
 

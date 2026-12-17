@@ -100,7 +100,7 @@ You can also drag a video onto the window or open it with `Rawr.exe "path\to\cli
 
 ## Installation
 
-Download `Rawr-Setup-<version>.exe` from the [releases](https://github.com/PanConKisu/Rawr/releases) page and run it. It is a small installer that downloads the rest of Rawr while installing: the .NET runtime, the OBS Studio 33.0.3 engine, Chromium for web layers, FFmpeg and libmpv. To install without an internet connection, use `Rawr-Offline-Setup-<version>.exe`, which already contains everything. Rawr is installed into `C:\Program Files\Kiisum!\Rawr`.
+Download `Rawr-Setup-<version>.exe` from the [releases](https://github.com/PanConKisu/Rawr/releases) page and run it. It is a small installer that downloads the rest of Rawr while installing: the .NET runtime, the OBS Studio 33.0.3 engine, Chromium for web layers, FFmpeg and libmpv, plus the Microsoft Visual C++ runtime if Windows doesn't have it. To install without an internet connection, use `Rawr-Offline-Setup-<version>.exe`, which already contains everything. Rawr is installed into `C:\Program Files\Kiisum!\Rawr`.
 
 Requires Windows 10 (2004) or Windows 11, x64.
 

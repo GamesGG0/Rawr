@@ -67,11 +67,20 @@ en.DownloadFailed=Could not download %1.%n%n%2%n%nCheck your internet connection
 es.DownloadFailed=No se pudo descargar %1.%n%n%2%n%nRevisa tu conexión a internet, o instala Rawr con Rawr-Offline-Setup desde la página de releases.
 en.UnpackFailed=Could not unpack %1 (error %2). Nothing was installed.%n%n%3%n%nCheck that there is enough free disk space, restart your PC and try again, or install Rawr with Rawr-Offline-Setup from the releases page.
 es.UnpackFailed=No se pudo descomprimir %1 (error %2). No se instaló nada.%n%n%3%n%nRevisa que haya espacio libre en el disco, reinicia el PC y vuelve a intentar, o instala Rawr con Rawr-Offline-Setup desde la página de releases.
+en.PartVcRuntime=Microsoft Visual C++ runtime
+es.PartVcRuntime=Microsoft Visual C++ Runtime
+en.InstallingVcRuntime=Installing the Microsoft Visual C++ runtime...
+es.InstallingVcRuntime=Instalando Microsoft Visual C++ Runtime...
+en.VcRuntimeFailed=Rawr will be installed, but the Microsoft Visual C++ runtime could not be installed (%1). Rawr needs it to record.%n%nYou can install it later from Rawr: click the recorder problem in the sidebar and choose Install the runtime.
+es.VcRuntimeFailed=Rawr se instalará, pero no se pudo instalar Microsoft Visual C++ Runtime (%1). Rawr lo necesita para grabar.%n%nPuedes instalarlo después desde Rawr: haz clic en el problema del grabador en la barra lateral y elige Instalar el runtime.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
+#ifdef VcRedist
+Source: "{#VcRedist}"; DestName: "vc_redist.x64.exe"; Flags: dontcopy
+#endif
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 #ifdef Online
 Source: "{tmp}\parts\*"; DestDir: "{app}"; Flags: external ignoreversion recursesubdirs createallsubdirs
@@ -92,6 +101,19 @@ Type: filesandordirs; Name: "{app}"
 const
   UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{7C2B4E1A-5F3D-4B8E-9A61-2D0C8E4F7B35}_is1';
   RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+  VcKey = 'SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\X64';
+  VcMinimumMinor = 40;
+
+function VcRuntimeInstalled: Boolean;
+var
+  Installed, Major, Minor: Cardinal;
+begin
+  Result := RegQueryDWordValue(HKLM64, VcKey, 'Installed', Installed) and (Installed = 1) and
+    RegQueryDWordValue(HKLM64, VcKey, 'Major', Major) and RegQueryDWordValue(HKLM64, VcKey, 'Minor', Minor) and
+    ((Major > 14) or ((Major = 14) and (Minor >= VcMinimumMinor))) and
+    FileExists(ExpandConstant('{sys}\msvcp140.dll')) and FileExists(ExpandConstant('{sys}\vcruntime140.dll')) and
+    FileExists(ExpandConstant('{sys}\vcruntime140_1.dll'));
+end;
 
 #ifdef Online
 const
@@ -102,6 +124,7 @@ var
   DownloadPage: TDownloadWizardPage;
   Downloaded: Boolean;
   CurrentPart: Integer;
+  PartTotal: Integer;
 
 function PartFile(Index: Integer): String;
 begin
@@ -110,8 +133,9 @@ begin
     1: Result := 'rawr-obs.zip';
     2: Result := 'rawr-chromium.zip';
     3: Result := 'rawr-ffmpeg.zip';
+    4: Result := 'rawr-libmpv.zip';
   else
-    Result := 'rawr-libmpv.zip';
+    Result := 'rawr-vcredist.exe';
   end;
 end;
 
@@ -134,14 +158,15 @@ begin
     1: Result := CustomMessage('PartObs');
     2: Result := CustomMessage('PartChromium');
     3: Result := CustomMessage('PartFfmpeg');
+    4: Result := CustomMessage('PartLibmpv');
   else
-    Result := CustomMessage('PartLibmpv');
+    Result := CustomMessage('PartVcRuntime');
   end;
 end;
 
 function PartTitle(Index: Integer): String;
 begin
-  Result := FmtMessage(CustomMessage('DownloadingPart'), [PartFile(Index), IntToStr(Index + 1), IntToStr(PartCount)]);
+  Result := FmtMessage(CustomMessage('DownloadingPart'), [PartFile(Index), IntToStr(Index + 1), IntToStr(PartTotal)]);
 end;
 
 function OnDownloadProgress(const Url, FileName: String; const Progress, ProgressMax: Int64): Boolean;
@@ -175,6 +200,17 @@ begin
       exit;
     end;
   end;
+#ifdef HashVcRedist
+  if PartTotal > PartCount then
+  begin
+    CurrentPart := PartCount;
+    try
+      DownloadTemporaryFile(BaseUrl + PartFile(PartCount), 'vc_redist.x64.exe', '{#HashVcRedist}', @OnDownloadProgress);
+    except
+      Log('Could not download the Visual C++ runtime: ' + GetExceptionMessage);
+    end;
+  end;
+#endif
   Downloaded := True;
 end;
 
@@ -234,11 +270,56 @@ begin
 end;
 #endif
 
+procedure InstallVcRuntime;
+var
+  Redist: String;
+  Code: Integer;
+  Page: TOutputProgressWizardPage;
+begin
+  if VcRuntimeInstalled then
+  begin
+    Log('The Visual C++ runtime is already installed');
+    exit;
+  end;
+#ifdef VcRedist
+  ExtractTemporaryFile('vc_redist.x64.exe');
+#endif
+  Redist := ExpandConstant('{tmp}\vc_redist.x64.exe');
+  if not FileExists(Redist) then
+  begin
+    Log('The Visual C++ runtime is missing and this installer has no copy of it');
+#if Defined(VcRedist) || Defined(HashVcRedist)
+    SuppressibleMsgBox(FmtMessage(CustomMessage('VcRuntimeFailed'), ['not downloaded']), mbError, MB_OK, IDOK);
+#endif
+    exit;
+  end;
+
+  Page := CreateOutputProgressPage(CustomMessage('LoadingTitle'), CustomMessage('InstallingVcRuntime'));
+  Page.Show;
+  try
+    Page.SetText(CustomMessage('InstallingVcRuntime'), '');
+    Page.ProgressBar.Style := npbstMarquee;
+    Code := -1;
+    if not Exec(Redist, '/install /quiet /norestart', '', SW_HIDE, ewWaitUntilTerminated, Code) then
+      Log('Could not start the Visual C++ runtime installer: ' + SysErrorMessage(Code))
+    else
+      Log('The Visual C++ runtime installer exited with ' + IntToStr(Code));
+  finally
+    Page.Hide;
+  end;
+  if (Code <> 0) and (Code <> 1638) and (Code <> 3010) and (Code <> 1641) then
+    SuppressibleMsgBox(FmtMessage(CustomMessage('VcRuntimeFailed'), ['error ' + IntToStr(Code)]), mbError, MB_OK, IDOK);
+end;
+
 procedure InitializeWizard;
 begin
   if CompareText(RemoveBackslashUnlessRoot(WizardForm.DirEdit.Text), ExpandConstant('{localappdata}\Programs\Rawr')) = 0 then
     WizardForm.DirEdit.Text := ExpandConstant('{autopf}\Kiisum!\Rawr');
 #ifdef Online
+  PartTotal := PartCount;
+#ifdef HashVcRedist
+  if not VcRuntimeInstalled then PartTotal := PartCount + 1;
+#endif
   DownloadPage := CreateDownloadPage(CustomMessage('LoadingTitle'), CustomMessage('LoadingText'), @OnDownloadProgress);
 #endif
 end;
@@ -255,6 +336,7 @@ begin
   Result := UnpackParts;
   if Result <> '' then exit;
 #endif
+  InstallVcRuntime;
   if RegQueryStringValue(HKCU, UninstallKey, 'UninstallString', Uninstaller) then
     Exec(RemoveQuotes(Uninstaller), '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE, ewWaitUntilTerminated, Code);
 end;

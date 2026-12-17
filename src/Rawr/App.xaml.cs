@@ -211,6 +211,9 @@ public partial class App : Application
         _ = Clips.RefreshAsync();
         if (withRecorder) StartBackgroundServices();
         HandleArguments(args);
+#if DEBUG
+        if (Arg(args, "--debug-help-screenshot") is { } helpShot) _ = RecorderHelpWindow.DebugScreenshotAsync(helpShot, args.Contains("--debug-help-expand"));
+#endif
     }
 
     private long? _lastRestartNotice;
