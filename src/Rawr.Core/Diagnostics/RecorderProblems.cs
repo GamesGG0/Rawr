@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 
 namespace Rawr.Core.Diagnostics;
 
@@ -24,7 +25,7 @@ public enum RecorderFailureHint
 
 public sealed record RecorderProblem(RecorderProblemKind Kind, string Message, string Details, string? MissingFile);
 
-public static class RecorderProblems
+public static partial class RecorderProblems
 {
     public static readonly Version MinimumVcRuntime = new(14, 40);
 
@@ -58,7 +59,7 @@ public static class RecorderProblems
 
         if (IsDiskFull(ex)) return new(RecorderProblemKind.DiskFull, message, details, null);
         if (Find<UnauthorizedAccessException>(ex) is not null || Find<DirectoryNotFoundException>(ex) is not null ||
-            Find<PathTooLongException>(ex) is not null)
+            Find<PathTooLongException>(ex) is not null || IsFileAccess(ex))
         {
             return new(RecorderProblemKind.FolderBlocked, message, details, null);
         }
@@ -68,6 +69,8 @@ public static class RecorderProblems
 
     public static RecorderProblemKind Classify(string message)
     {
+        message = PathText().Replace(message, " ");
+
         if (ContainsAny(message, "nvenc", "amf", "quick sync", "qsv", "encoder", "codificador", "h264", "hevc", "av1"))
         {
             return RecorderProblemKind.EncoderFailed;
@@ -84,7 +87,12 @@ public static class RecorderProblems
             return RecorderProblemKind.FolderBlocked;
         }
 
-        if (ContainsAny(message, "disk full", "not enough space", "espacio")) return RecorderProblemKind.DiskFull;
+        if (ContainsAny(message, "disk full", "not enough space", "suficiente espacio", "espacio suficiente", "espacio en disco",
+                "espacio en el disco"))
+        {
+            return RecorderProblemKind.DiskFull;
+        }
+
         return RecorderProblemKind.Unknown;
     }
 
@@ -152,6 +160,19 @@ public static class RecorderProblems
                name.Equals("d3dcompiler_47", StringComparison.OrdinalIgnoreCase) || name.Equals("dwmapi", StringComparison.OrdinalIgnoreCase) ||
                name.Equals("winmm", StringComparison.OrdinalIgnoreCase) || name.Equals("avrt", StringComparison.OrdinalIgnoreCase) ||
                name.Equals("opengl32", StringComparison.OrdinalIgnoreCase);
+    }
+
+    [GeneratedRegex("""'[^'\r\n]*\\[^'\r\n]*'|"[^"\r\n]*\\[^"\r\n]*"|«[^»\r\n]*\\[^»\r\n]*»|“[^”\r\n]*\\[^”\r\n]*”|\S*\\\S*""")]
+    private static partial Regex PathText();
+
+    private static bool IsFileAccess(Exception ex)
+    {
+        for (var e = ex; e is not null; e = e.InnerException)
+        {
+            if (e is IOException and not FileNotFoundException and not FileLoadException) return true;
+        }
+
+        return false;
     }
 
     private static bool IsDiskFull(Exception ex)

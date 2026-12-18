@@ -22,8 +22,22 @@ public static class VcRuntimeInstaller
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(10) };
 
-    public static async Task<(VcRuntimeResult Result, string? Error)> InstallAsync(IProgress<double>? progress, CancellationToken ct = default)
+    private static readonly TimeSpan StallLimit = TimeSpan.FromSeconds(60);
+
+    private static Task<(VcRuntimeResult Result, string? Error)>? _running;
+    private static IProgress<double>? _listener;
+
+    public static Task<(VcRuntimeResult Result, string? Error)> InstallAsync(IProgress<double>? progress)
     {
+        _listener = progress;
+        if (_running is { IsCompleted: false }) return _running;
+        return _running = RunAsync();
+    }
+
+    private static async Task<(VcRuntimeResult Result, string? Error)> RunAsync()
+    {
+        using var stall = new CancellationTokenSource(StallLimit);
+        var ct = stall.Token;
         var folder = Path.Combine(Path.GetTempPath(), "Rawr");
         var file = Path.Combine(folder, "vc_redist.x64.exe");
         try
@@ -41,9 +55,10 @@ public static class VcRuntimeInstaller
                 int read;
                 while ((read = await input.ReadAsync(buffer, ct)) > 0)
                 {
+                    stall.CancelAfter(StallLimit);
                     await output.WriteAsync(buffer.AsMemory(0, read), ct);
                     done += read;
-                    if (total > 0) progress?.Report((double)done / total);
+                    if (total > 0) _listener?.Report((double)done / total);
                 }
             }
 
@@ -55,7 +70,7 @@ public static class VcRuntimeInstaller
 
             using var setup = Process.Start(new ProcessStartInfo(file, "/install /passive /norestart") { UseShellExecute = true, Verb = "runas" });
             if (setup is null) return (VcRuntimeResult.Failed, "The installer did not start.");
-            await setup.WaitForExitAsync(ct);
+            await setup.WaitForExitAsync();
             Log.Info($"Visual C++ runtime installer exited with {setup.ExitCode}");
             return setup.ExitCode switch
             {
@@ -71,7 +86,8 @@ public static class VcRuntimeInstaller
         }
         catch (OperationCanceledException)
         {
-            return (VcRuntimeResult.Cancelled, null);
+            Log.Warn("The Visual C++ runtime download stopped responding");
+            return (VcRuntimeResult.Failed, "The download stopped responding.");
         }
         catch (Exception ex)
         {

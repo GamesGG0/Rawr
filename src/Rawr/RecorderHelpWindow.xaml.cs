@@ -147,6 +147,7 @@ public partial class RecorderHelpWindow : Window
         _busy = false;
         FixButton.IsEnabled = true;
         RetryButton.IsEnabled = true;
+        if (_open is not null && _open != this) return;
         switch (result)
         {
             case VcRuntimeResult.Installed:

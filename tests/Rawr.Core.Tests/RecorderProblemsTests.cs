@@ -45,6 +45,18 @@ public sealed class RecorderProblemsTests : IDisposable
         Assert.Equal(RecorderProblemKind.DiskFull, RecorderProblems.Diagnose(full, _folder).Kind);
     }
 
+    [Fact]
+    public void FolderNamesDoNotLookLikeGraphicsProblems()
+    {
+        var exists = new IOException(@"Cannot create 'C:\Users\ana\Videos\Rawr' because a file or directory with the same name already exists.");
+        Assert.Equal(RecorderProblemKind.FolderBlocked, RecorderProblems.Diagnose(exists, _folder).Kind);
+        Assert.Equal(RecorderProblemKind.FolderBlocked,
+            RecorderProblems.Diagnose(new Exception("x", new IOException(@"The network path was not found. : 'D:\My Videos\Rawr'")), _folder).Kind);
+        Assert.Equal(RecorderProblemKind.Unknown, RecorderProblems.Classify(@"Something failed in C:\Users\ana\Videos\Rawr"));
+        Assert.Equal(RecorderProblemKind.Unknown, RecorderProblems.Classify("No se puede encontrar el espacio de nombres"));
+        Assert.Equal(RecorderProblemKind.DiskFull, RecorderProblems.Classify("No hay suficiente espacio en el disco."));
+    }
+
     [Theory]
     [InlineData("Could not start the replay buffer: NVENC error: OpenEncodeSessionEx failed", RecorderProblemKind.EncoderFailed)]
     [InlineData("No se pudo iniciar el búfer de repetición: AMF failed", RecorderProblemKind.EncoderFailed)]
