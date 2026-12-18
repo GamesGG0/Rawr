@@ -13,11 +13,11 @@ public static class FfmpegArgsBuilder
 
     public static bool IsMixTrackTitle(string? title) => TrackNames.IsMix(title);
 
-    public static List<string> Build(ExportRequest r)
+    public static List<string> Build(ExportRequest r, double? keyframe = null)
     {
         if (r.IsEdited) return BuildEdited(r);
         var src = r.Source;
-        var start = Math.Max(0, r.Start);
+        var start = Math.Max(0, keyframe ?? r.Start);
         var end = r.End > 0 ? r.End : src.Duration;
         if (src.Duration > 0) end = Math.Min(end, src.Duration);
         var duration = Math.Max(0.05, end - start);

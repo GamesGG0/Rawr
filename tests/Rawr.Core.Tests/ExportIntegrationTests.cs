@@ -1,3 +1,4 @@
+using Rawr.Core.Clips;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Rawr.Core.Export;
@@ -106,6 +107,33 @@ public sealed partial class ExportIntegrationTests(ClipFixture fixture) : IClass
         var output = await ExportAsync("fast.mp4", AudioExportMode.MixToSingleTrack, VideoExportMode.FastCopy,
             [new(0, true, 1, "Juego"), new(1, true, 1, "Micro"), new(2, true, 1, "Pista 3")]);
         Assert.InRange(output.Duration, 2.9, 4.2);
+    }
+
+    [Fact]
+    public async Task FastCopy_BetweenKeyframesHidesNoVideo()
+    {
+        if (!fixture.Available) return;
+        var source = Path.Combine(fixture.Directory, "keyframes.mp4");
+        var encoded = await ProcessRunner.RunAsync(fixture.Ffmpeg!,
+        [
+            "-y", "-v", "error", "-i", fixture.ClipPath, "-map", "0", "-c:v", "libx264", "-preset", "veryfast",
+            "-bf", "0", "-force_key_frames", "expr:gte(t,n_forced)", "-c:a", "copy", source,
+        ]);
+        Assert.Equal(0, encoded.ExitCode);
+
+        var output = Path.Combine(fixture.Directory, "between.mp4");
+        await new ClipExporter(fixture.Ffmpeg!).ExportAsync(new ExportRequest
+        {
+            Source = await MediaProbe.ProbeAsync(fixture.Ffprobe!, source),
+            OutputPath = output,
+            Start = 2.65,
+            End = 5,
+            Tracks = [new(0, true, 1, "Juego")],
+            VideoMode = VideoExportMode.FastCopy,
+        });
+
+        Assert.Equal(0, await ClipSync.LeadSecondsAsync(fixture.Ffprobe!, output));
+        Assert.Equal(3, (await MediaProbe.ProbeAsync(fixture.Ffprobe!, output)).Duration, 1);
     }
 
     [Fact]

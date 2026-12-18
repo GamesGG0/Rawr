@@ -35,9 +35,39 @@ public sealed class ClipExporter(string ffmpegPath)
         }
     }
 
+    // A copied video can only start on a keyframe. The audio has to start there too: otherwise the extra
+    // video is hidden with an edit list, which Windows' player and Discord ignore, showing the picture late.
+    private async Task<double?> CopyStartAsync(ExportRequest request, CancellationToken ct)
+    {
+        if (request.IsEdited || request.VideoMode != VideoExportMode.FastCopy || request.Source.Video is null || request.Start <= 0) return null;
+
+        var beside = Path.Combine(Path.GetDirectoryName(ffmpegPath) ?? string.Empty, "ffprobe.exe");
+        var ffprobe = File.Exists(beside) ? beside : ToolLocator.FindFfprobe();
+        if (ffprobe is null) return null;
+
+        var path = request.Source.FilePath;
+        var offset = await FirstNumberAsync(ffprobe, ["-show_entries", "format=start_time", path], ct).ConfigureAwait(false) ?? 0;
+        var interval = (request.Start + offset).ToString("0.###", CultureInfo.InvariantCulture) + "%+#1";
+        var keyframe = await FirstNumberAsync(ffprobe,
+            ["-select_streams", "v:0", "-read_intervals", interval, "-show_entries", "packet=pts_time", path], ct).ConfigureAwait(false);
+        if (keyframe is null) return null;
+
+        // Rounded up to the next millisecond, so that ffmpeg doesn't fall back to the keyframe before.
+        return Math.Min(request.Start, Math.Ceiling((keyframe.Value - offset) * 1000 + 0.5) / 1000);
+    }
+
+    private static async Task<double?> FirstNumberAsync(string ffprobe, string[] query, CancellationToken ct)
+    {
+        var result = await ProcessRunner.RunAsync(ffprobe, ["-v", "error", "-of", "csv=p=0", .. query], ct: ct).ConfigureAwait(false);
+        var line = result.StdOut.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        return result.ExitCode == 0 && double.TryParse(line?.TrimEnd(','), NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
+            ? value
+            : null;
+    }
+
     private async Task RunOnceAsync(ExportRequest request, IProgress<ExportProgress>? progress, CancellationToken ct)
     {
-        var args = FfmpegArgsBuilder.Build(request);
+        var args = FfmpegArgsBuilder.Build(request, await CopyStartAsync(request, ct).ConfigureAwait(false));
         Log.Info("ffmpeg " + string.Join(' ', args.Select(QuoteForLog)));
 
         var outputDir = Path.GetDirectoryName(Path.GetFullPath(request.OutputPath));
