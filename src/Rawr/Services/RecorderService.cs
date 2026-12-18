@@ -377,6 +377,8 @@ public sealed partial class RecorderService : IDisposable
 
     public string? Error { get; private set; }
 
+    public RecorderProblem? Problem { get; private set; }
+
     public string EncoderDescription => _recorder.EncoderDescription;
 
     public RecorderSettings Settings => _settings;
@@ -488,7 +490,15 @@ public sealed partial class RecorderService : IDisposable
     private void Fail(Exception ex)
     {
         Log.Error("Recorder failed to start", ex);
-        SetState(RecorderState.Error, ex.Message);
+        var hint = ex switch
+        {
+            RecorderException { Reason: RecorderFailure.RuntimeMissing } => RecorderFailureHint.EngineMissing,
+            RecorderException { Reason: RecorderFailure.NoPath } => RecorderFailureHint.NoPath,
+            _ => RecorderFailureHint.None,
+        };
+        var problem = RecorderProblems.Diagnose(ex, AppContext.BaseDirectory, hint);
+        Log.Info($"Recorder problem: {problem.Kind}{(problem.MissingFile is { } file ? $" ({file})" : string.Empty)}");
+        SetState(RecorderState.Error, ex.Message, problem);
         if (!IsEncoderFailure(ex)) return;
 
         void Raise() => NoCompatibleEncoder?.Invoke(ex.Message);
@@ -906,12 +916,13 @@ public sealed partial class RecorderService : IDisposable
         }
     }
 
-    private void SetState(RecorderState state, string? error)
+    private void SetState(RecorderState state, string? error, RecorderProblem? problem = null)
     {
         void Apply()
         {
             State = state;
             Error = error;
+            Problem = state == RecorderState.Error ? problem : null;
             _stalledChecks = 0;
             _lastFrames = -1;
             _lastCheck = 0;

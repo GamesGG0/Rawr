@@ -203,11 +203,19 @@ jobs:
           $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
           $version = '${{ steps.version.outputs.version }}'
-          & $iscc /Q "/DAppVersion=$version" installer\Rawr.iss
+          $vc = Join-Path $pwd.Path 'artifacts\rawr-vcredist.exe'
+          Invoke-WebRequest 'https://aka.ms/vs/17/release/vc_redist.x64.exe' -OutFile $vc
+          $signature = Get-AuthenticodeSignature $vc
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
+              throw "vc_redist.x64.exe is not signed by Microsoft ($($signature.Status))"
+          }
+          $vcHash = (Get-FileHash $vc -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host ("Visual C++ runtime {0}, {1:N1} MB" -f (Get-Item $vc).VersionInfo.ProductVersion, ((Get-Item $vc).Length / 1MB))
+          & $iscc /Q "/DAppVersion=$version" "/DVcRedist=$vc" installer\Rawr.iss
           if ($LASTEXITCODE -ne 0) { throw 'Offline installer failed' }
           & $iscc /Q "/DAppVersion=$version" /DOnline "/DSourceDir=..\artifacts\online" "/DOutputName=Rawr-Setup-$version" `
               "/DHashDotnet=$env:HASH_DOTNET" "/DHashObs=$env:HASH_OBS" "/DHashChromium=$env:HASH_CHROMIUM" "/DHashFfmpeg=$env:HASH_FFMPEG" "/DHashLibmpv=$env:HASH_LIBMPV" `
-              installer\Rawr.iss
+              "/DHashVcRedist=$vcHash" installer\Rawr.iss
           if ($LASTEXITCODE -ne 0) { throw 'Online installer failed' }
           Get-Item artifacts/*.exe | ForEach-Object { Write-Host ("{0}: {1:N1} MB" -f $_.Name, ($_.Length / 1MB)) }
 
@@ -220,7 +228,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $version = '${{ steps.version.outputs.version }}'
           $tag = "v$version"
-          $files = @("artifacts/Rawr-Setup-$version.exe", "artifacts/Rawr-Offline-Setup-$version.exe", "artifacts/Rawr-$version-update.zip", 'artifacts/rawr-release.json') +
+          $files = @("artifacts/Rawr-Setup-$version.exe", "artifacts/Rawr-Offline-Setup-$version.exe", "artifacts/Rawr-$version-update.zip", 'artifacts/rawr-release.json', 'artifacts/rawr-vcredist.exe') +
               ('dotnet', 'obs', 'chromium', 'ffmpeg', 'libmpv' | ForEach-Object { "artifacts/rawr-$_.zip" })
           $releaseArgs = @('release', 'create', $tag) + $files + @('--title', "Rawr $version")
           if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
