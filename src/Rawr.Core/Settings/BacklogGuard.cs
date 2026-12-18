@@ -3,9 +3,8 @@ namespace Rawr.Core.Settings;
 public enum BacklogAction
 {
     None,
-    Restart,
+    Warn,
     Lower,
-    Raise,
 }
 
 public sealed class BacklogGuard
@@ -16,39 +15,43 @@ public sealed class BacklogGuard
 
     public const int MaxLevel = 2;
 
-    public static readonly TimeSpan RepeatWindow = TimeSpan.FromMinutes(10);
-
-    public static readonly TimeSpan Recovery = TimeSpan.FromMinutes(30);
+    public static readonly TimeSpan WarnAgain = TimeSpan.FromMinutes(30);
 
     private int _behind;
-    private long? _lastAction;
+    private long? _lastWarning;
 
     public int Level { get; private set; }
+
+    public bool Behind { get; private set; }
 
     public void Reset()
     {
         Level = 0;
         _behind = 0;
-        _lastAction = null;
+        _lastWarning = null;
+        Behind = false;
     }
 
-    public BacklogAction Observe(double seconds, long nowMs)
+    public BacklogAction Observe(double seconds, long nowMs, bool canLower)
     {
+        Behind = false;
         if (seconds < LimitSeconds)
         {
             _behind = 0;
-            if (Level == 0 || _lastAction is not { } since || nowMs - since < Recovery.TotalMilliseconds) return BacklogAction.None;
-            Level--;
-            _lastAction = nowMs;
-            return BacklogAction.Raise;
+            return BacklogAction.None;
         }
 
         if (++_behind < ChecksNeeded) return BacklogAction.None;
         _behind = 0;
-        var repeated = _lastAction is { } last && nowMs - last < RepeatWindow.TotalMilliseconds;
-        _lastAction = nowMs;
-        if (!repeated || Level >= MaxLevel) return BacklogAction.Restart;
-        Level++;
-        return BacklogAction.Lower;
+        Behind = true;
+        if (canLower && Level < MaxLevel)
+        {
+            Level++;
+            return BacklogAction.Lower;
+        }
+
+        if (_lastWarning is { } last && nowMs - last < WarnAgain.TotalMilliseconds) return BacklogAction.None;
+        _lastWarning = nowMs;
+        return BacklogAction.Warn;
     }
 }

@@ -93,10 +93,37 @@ public static class AppIcon
         return result;
     }
 
-    public static System.Drawing.Icon TrayIcon(Color color)
+    public static Color Overload { get; } = Color.FromRgb(0xF5, 0x9E, 0x0B);
+
+    public static BitmapSource Warning(int size = 64)
     {
-        var size = Math.Max(16, System.Windows.Forms.SystemInformation.SmallIconSize.Width);
-        var source = new FormatConvertedBitmap(Tinted(color, size), PixelFormats.Bgra32, null, 0);
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            dc.PushTransform(new ScaleTransform(size / 64.0, size / 64.0));
+            var fill = new SolidColorBrush(Overload);
+            var ink = new SolidColorBrush(Color.FromRgb(0x1F, 0x13, 0x00));
+            dc.DrawGeometry(fill, new Pen(fill, 8) { LineJoin = PenLineJoin.Round }, Geometry.Parse("M32,7 L60,56 L4,56 Z"));
+            dc.DrawRoundedRectangle(ink, null, new Rect(28, 22, 8, 20), 4, 4);
+            dc.DrawEllipse(ink, null, new Point(32, 50), 4.5, 4.5);
+        }
+
+        var target = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
+        target.Render(visual);
+        target.Freeze();
+        return target;
+    }
+
+    private static int TraySize => Math.Max(16, System.Windows.Forms.SystemInformation.SmallIconSize.Width);
+
+    public static System.Drawing.Icon TrayIcon(Color color) => ToIcon(Tinted(color, TraySize));
+
+    public static System.Drawing.Icon TrayWarningIcon() => ToIcon(Warning(TraySize));
+
+    private static System.Drawing.Icon ToIcon(BitmapSource image)
+    {
+        var size = image.PixelWidth;
+        var source = new FormatConvertedBitmap(image, PixelFormats.Bgra32, null, 0);
         var pixels = new byte[size * size * 4];
         source.CopyPixels(pixels, size * 4, 0);
         using var bitmap = new System.Drawing.Bitmap(size, size, System.Drawing.Imaging.PixelFormat.Format32bppArgb);

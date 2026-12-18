@@ -477,6 +477,13 @@
 
                         <Border Style="{StaticResource SettingTile}" Tag="{l:T settings.keywords.autoQuality}">
                             <StackPanel>
+                                <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.restartWhenBehind}" IsChecked="{Binding RestartWhenBehind}"/>
+                                <TextBlock Text="{l:T settings.restartWhenBehind.hint}" Style="{StaticResource Hint}" Margin="46,4,0,0"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingTile}" Tag="{l:T settings.keywords.autoQuality}">
+                            <StackPanel>
                                 <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.autoQuality}" IsChecked="{Binding AutoAdjustQuality}"/>
                                 <TextBlock Text="{l:T settings.autoQuality.hint}" Style="{StaticResource Hint}" Margin="46,4,0,0"/>
                                 <TextBlock Text="{Binding AutoQualityStatus}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="46,8,0,0"

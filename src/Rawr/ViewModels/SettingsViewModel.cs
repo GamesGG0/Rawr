@@ -432,6 +432,16 @@ public sealed class SettingsViewModel : ObservableObject
         }
     }
 
+    public bool RestartWhenBehind
+    {
+        get => Recorder.RestartWhenBehind;
+        set
+        {
+            Recorder.RestartWhenBehind = value;
+            OnPropertyChanged();
+        }
+    }
+
     public string? AutoQualityStatus =>
         Recorder.AutoAdjustQuality && App.Instance.Recorder?.LoweredSummary is { } summary ? Loc.F("settings.autoQuality.now", summary) : null;
 

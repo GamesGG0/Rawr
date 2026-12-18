@@ -502,10 +502,13 @@ public partial class App : Application
         Recorder.StateChanged += OnRecorderStateChanged;
         Recorder.SaveStarted += OnSaveStarted;
         Recorder.SavingChanged += UpdateAppIcon;
+        Recorder.OverloadedChanged += OnOverloadedChanged;
+        Recorder.EarlierPartSaved += OnEarlierPartSaved;
         Recorder.ClipSaved += OnClipSaved;
         Recorder.SaveFailed += message => _tray?.Notify(Loc.T("clip.failed.title"), message);
         Recorder.Recovered += () =>
         {
+            Overlay.ShowWarning(Loc.T("rec.recovered.title"), Loc.T("rec.recovered.card"));
             if (ShouldNotifyRestart()) _tray?.Notify(Loc.T("rec.recovered.title"), Loc.T("rec.recovered.body"));
         };
         Recorder.QualityChanged += change =>
@@ -519,9 +522,11 @@ public partial class App : Application
         };
         Recorder.EncoderBehind += action =>
         {
-            if ((action == BacklogAction.Lower || (action == BacklogAction.Restart && ShouldNotifyRestart())) && Recorder is { } recorder)
+            if (Recorder is { } recorder)
             {
-                _tray?.Notify(Loc.T("rec.behind.title"), Loc.F(action == BacklogAction.Lower ? "rec.behind.lowered" : "rec.behind.restarted", recorder.RecordingSummary));
+                var lowered = action == BacklogAction.Lower;
+                Overlay.ShowWarning(Loc.T("rec.behind.title"), Loc.T(lowered ? "rec.behind.card.lowered" : "rec.behind.card.warning"));
+                _tray?.Notify(Loc.T("rec.behind.title"), Loc.F(lowered ? "rec.behind.lowered" : "rec.behind.warning", recorder.RecordingSummary));
             }
 
             RefreshStatus();
@@ -778,7 +783,7 @@ public partial class App : Application
     private void OnRecorderStateChanged()
     {
         var state = Recorder?.State ?? RecorderState.Off;
-        if (state == RecorderState.Recording && _lastRecorderState != RecorderState.Recording) Overlay.ShowReady();
+        if (state == RecorderState.Recording && _lastRecorderState != RecorderState.Recording && Recorder?.RestartingOnItsOwn != true) Overlay.ShowReady();
         _lastRecorderState = state;
         RefreshStatus();
     }
@@ -808,6 +813,14 @@ public partial class App : Application
 
         var screens = RecorderService.ChosenScreens(recorder).Select(s => Utils.ScreenNumber.Of(s.DeviceName));
         return new ClipSource(ClipSourceKind.Screen, string.Join(" + ", screens));
+    }
+
+    private void OnEarlierPartSaved(string path)
+    {
+        ClipSourceStore.Write(path, CurrentClipSource());
+        path = FileClip(path, CurrentClipSource());
+        _tray?.Notify(Loc.T("rec.earlier.title"), Loc.F("rec.earlier.body", Path.GetFileName(path)), () => ShowEditor(path));
+        Clips.ScheduleRefresh();
     }
 
     private void OnClipSaved(string path)
@@ -945,14 +958,34 @@ public partial class App : Application
         ? AppIcon.ColorOf(AppIcon.StateOf(Recorder))
         : AppIcon.AccentOf(Settings.Accent);
 
+    private DispatcherTimer? _blink;
+    private bool _warningShown;
+
     public void UpdateAppIcon()
     {
-        var color = IconColor();
-        if (_iconColor == color) return;
-        _iconColor = color;
-        _windowIcon = AppIcon.Tinted(color, 64);
+        var overloaded = Recorder is { Overloaded: true };
+        var warning = overloaded && _warningShown;
+        var color = overloaded ? AppIcon.Overload : IconColor();
+        var key = warning ? System.Windows.Media.Colors.Transparent : color;
+        if (_iconColor == key) return;
+        _iconColor = key;
+        _windowIcon = warning ? AppIcon.Warning() : AppIcon.Tinted(color, 64);
         foreach (Window window in Windows) window.Icon = _windowIcon;
-        _tray?.SetIcon(AppIcon.TrayIcon(color));
+        _tray?.SetIcon(warning ? AppIcon.TrayWarningIcon() : AppIcon.TrayIcon(color));
+    }
+
+    private void OnOverloadedChanged()
+    {
+        _blink ??= new DispatcherTimer(TimeSpan.FromSeconds(1), DispatcherPriority.Background, (_, _) =>
+        {
+            _warningShown = !_warningShown;
+            UpdateAppIcon();
+        }, Dispatcher);
+
+        _warningShown = false;
+        if (Recorder is { Overloaded: true }) _blink.Start();
+        else _blink.Stop();
+        UpdateAppIcon();
     }
 
     private void HandleArguments(string[] args)

@@ -18,7 +18,7 @@ public enum RecorderState
     Error,
 }
 
-public sealed class RecorderService : IDisposable
+public sealed partial class RecorderService : IDisposable
 {
     private readonly ReplayRecorder _recorder = new();
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -40,6 +40,8 @@ public sealed class RecorderService : IDisposable
         _watchdog = new DispatcherTimer(TimeSpan.FromSeconds(5), DispatcherPriority.Background, async (_, _) => await CheckStalledAsync(), ui);
         _loadMonitor = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = TimeSpan.FromSeconds(2) };
         _loadMonitor.Tick += async (_, _) => await CheckLoadAsync();
+        _loadMonitor.Tick += (_, _) => ExpireRescued();
+        ClearRescueFolder();
         _loadMonitor.Start();
         Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
         _recorder.ModuleLoading += module => _ui.BeginInvoke(() => Progress?.Invoke(Loc.F("loading.module", module)));
@@ -96,6 +98,7 @@ public sealed class RecorderService : IDisposable
         var gap = _lastCheck == 0 ? 0 : now - _lastCheck;
         _lastCheck = now;
         if (gap > 30_000) StartWakeGrace($"no check for {gap / 1000} s");
+        if (now >= _overloadedUntil) SetOverloaded(false);
         if (now < _quietUntil) return;
         if (_disposed || State != RecorderState.Recording || _saving || !_gate.Wait(0)) return;
         long frames;
@@ -125,13 +128,63 @@ public sealed class RecorderService : IDisposable
 
     private async Task CheckBacklogAsync(double seconds)
     {
-        if (IsTimelapseRunning || IsLongRecording) return;
-        var action = _backlog.Observe(seconds, Environment.TickCount64);
+        var growth = seconds - _lastBacklog;
+        _lastBacklog = seconds;
+        if (Overloaded && growth >= OverloadGrowth) HoldOverload();
+
+        var canLower = _settings.RestartWhenBehind && !IsTimelapseRunning && !IsLongRecording;
+        var action = _backlog.Observe(seconds, Environment.TickCount64, canLower);
+        if (_backlog.Behind)
+        {
+            HoldOverload();
+            _recorder.ResetEncoderBacklog();
+            _lastBacklog = 0;
+        }
+
         if (action == BacklogAction.None) return;
 
         Log.Warn($"Encoder backlog {seconds:0.0} s: {action} (level {_backlog.Level}/{BacklogGuard.MaxLevel}, {Describe(Effective(_settings))})");
-        await ApplyAsync(_settings, forceRestart: true);
+        if (action == BacklogAction.Lower) await RestartOnItsOwnAsync();
+
         if (State == RecorderState.Recording) EncoderBehind?.Invoke(action);
+    }
+
+    private const double OverloadGrowth = 0.25;
+    private static readonly TimeSpan OverloadHold = TimeSpan.FromSeconds(30);
+
+    private double _lastBacklog;
+    private long _overloadedUntil;
+
+    public bool Overloaded { get; private set; }
+
+    public event Action? OverloadedChanged;
+
+    private void HoldOverload()
+    {
+        _overloadedUntil = Environment.TickCount64 + (long)OverloadHold.TotalMilliseconds;
+        SetOverloaded(true);
+    }
+
+    private void SetOverloaded(bool overloaded)
+    {
+        if (Overloaded == overloaded) return;
+        Overloaded = overloaded;
+        OverloadedChanged?.Invoke();
+    }
+
+    public bool RestartingOnItsOwn { get; private set; }
+
+    private async Task RestartOnItsOwnAsync()
+    {
+        RestartingOnItsOwn = true;
+        try
+        {
+            await ApplyAsync(_settings, forceRestart: true);
+        }
+        finally
+        {
+            RestartingOnItsOwn = false;
+        }
     }
 
     public string RecordingSummary => Describe(Effective(_settings));
@@ -140,7 +193,16 @@ public sealed class RecorderService : IDisposable
     {
         _stalledChecks = 0;
         _lastFrames = -1;
-        await ApplyAsync(_settings, forceRestart: true);
+        _stalled = true;
+        try
+        {
+            await RestartOnItsOwnAsync();
+        }
+        finally
+        {
+            _stalled = false;
+        }
+
         if (notify && State == RecorderState.Recording) Recovered?.Invoke();
     }
 
@@ -194,7 +256,7 @@ public sealed class RecorderService : IDisposable
         Log.Info($"{(change == QualityChange.Lowered ? "PC under load" : "Load calmed down")} " +
                  $"(render lag {sample.RenderLag:P0}, encode lag {sample.EncodeLag:P0}, CPU {sample.Cpu:P0}, memory {sample.Memory:P0}): " +
                  $"recording at step {_governor.Level}/{ladder.Count - 1}, {Describe(ladder[_governor.Level])}");
-        await ApplyAsync(_settings, forceRestart: true);
+        await RestartOnItsOwnAsync();
         QualityChanged?.Invoke(change);
     }
 
@@ -329,8 +391,9 @@ public sealed class RecorderService : IDisposable
         var restoreQuality = _governor.Level > 0 && !settings.AutoAdjustQuality;
         if (previous.RequiresRestart(settings) || previous.AutoAdjustQuality != settings.AutoAdjustQuality) _governor.Reset();
         _lastCounters = null;
-        if (previous.RequiresRestart(settings)) _backlog.Reset();
-        if (!forceRestart && running && !previous.RequiresRestart(settings) && !restoreQuality)
+        var restoreRelief = _backlog.Level > 0 && !settings.RestartWhenBehind;
+        if (previous.RequiresRestart(settings) || restoreRelief || !settings.Enabled) _backlog.Reset();
+        if (!forceRestart && running && !previous.RequiresRestart(settings) && !restoreQuality && !restoreRelief)
         {
             ApplyLiveVolumes(settings);
             return;
@@ -338,12 +401,17 @@ public sealed class RecorderService : IDisposable
 
         if (!settings.Enabled)
         {
+            DiscardRescued();
+            SetOverloaded(false);
             await RunGatedAsync(() => _recorder.Stop());
             SetState(RecorderState.Off, null);
             return;
         }
 
+        var keep = State == RecorderState.Recording && !_saving;
+        _restarting = true;
         SetState(RecorderState.Starting, null);
+        if (keep) await RescueBufferAsync();
         GameActive = false;
         Progress?.Invoke(Loc.T("loading.recorder"));
         var options = BuildOptions(Effective(settings));
@@ -370,6 +438,12 @@ public sealed class RecorderService : IDisposable
         {
             Fail(ex);
         }
+
+        _restarting = false;
+        _bufferStarted = Environment.TickCount64;
+        var clip = _clipAfterRestart;
+        _clipAfterRestart = false;
+        if (clip && State == RecorderState.Recording) _ = SaveAfterRestartAsync();
     }
 
     public Func<uint, uint, IReadOnlyList<OverlaySpec>>? OverlayProvider { get; set; }
@@ -424,6 +498,12 @@ public sealed class RecorderService : IDisposable
 
     public async Task SaveClipAsync()
     {
+        if (_restarting)
+        {
+            _clipAfterRestart = true;
+            return;
+        }
+
         if (State != RecorderState.Recording || _saving) return;
         _saving = true;
         SavingChanged?.Invoke();
@@ -439,6 +519,8 @@ public sealed class RecorderService : IDisposable
             {
                 await ClipSync.FixAsync(ffmpeg, ffprobe, path);
             }
+
+            await AddRescuedAsync(path);
 
             var limit = ClipStorage.GigabytesToBytes(_settings.StorageLimitGb);
             if (limit > 0)
@@ -833,6 +915,7 @@ public sealed class RecorderService : IDisposable
             _stalledChecks = 0;
             _lastFrames = -1;
             _lastCheck = 0;
+            if (state is RecorderState.Off or RecorderState.Error) SetOverloaded(false);
             if (state == RecorderState.Recording) _watchdog.Start();
             else _watchdog.Stop();
             StateChanged?.Invoke();

@@ -83,6 +83,8 @@ public sealed class RecorderSettings
 
     public bool AutoAdjustQuality { get; set; }
 
+    public bool RestartWhenBehind { get; set; }
+
     public bool LongRecordingEnabled { get; set; }
 
     public string LongRecordingHotkey { get; set; } = "F8";

@@ -6,6 +6,7 @@ namespace Rawr.Services;
 public sealed class OverlayService
 {
     private static readonly TimeSpan HoldTime = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan WarningHoldTime = TimeSpan.FromSeconds(7);
     private static readonly TimeSpan QuickFade = TimeSpan.FromMilliseconds(400);
     private static readonly TimeSpan CountdownFade = TimeSpan.FromMilliseconds(1200);
 
@@ -25,6 +26,8 @@ public sealed class OverlayService
     }
 
     public void ShowReady() => Show(Loc.T("overlay.ready.title"), Loc.T("overlay.ready.sub"), OverlayIcon.Cat);
+
+    public void ShowWarning(string title, string subtitle) => Show(title, subtitle, OverlayIcon.Warning, hold: WarningHoldTime);
 
     public void ShowGame(ImageSource? icon) => Show(Loc.T("overlay.game.title"), Loc.T("overlay.game.sub"), OverlayIcon.Game, icon);
 
@@ -67,7 +70,7 @@ public sealed class OverlayService
         if (generation == _generation) await window.FadeOutAsync(CountdownFade);
     }
 
-    private async void Show(string title, string subtitle, OverlayIcon icon, ImageSource? gameIcon = null)
+    private async void Show(string title, string subtitle, OverlayIcon icon, ImageSource? gameIcon = null, TimeSpan? hold = null)
     {
         if (!Enabled) return;
         var generation = ++_generation;
@@ -75,7 +78,7 @@ public sealed class OverlayService
         window.SetContent(title, subtitle, icon, gameIcon);
         window.FadeIn();
 
-        await Task.Delay(HoldTime);
+        await Task.Delay(hold ?? HoldTime);
         if (generation == _generation) await window.FadeOutAsync(QuickFade);
     }
 

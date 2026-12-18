@@ -14,6 +14,7 @@ public enum OverlayIcon
     Check,
     Game,
     Timelapse,
+    Warning,
 }
 
 public partial class OverlayWindow : Window
@@ -42,13 +43,17 @@ public partial class OverlayWindow : Window
         GameIcon.Source = showGame ? gameIcon : null;
         GameIconHost.Visibility = showGame ? Visibility.Visible : Visibility.Collapsed;
         CatIcon.Visibility = icon == OverlayIcon.Cat || (icon == OverlayIcon.Game && !showGame) ? Visibility.Visible : Visibility.Collapsed;
-        GlyphIcon.Visibility = icon is OverlayIcon.Screen or OverlayIcon.Check or OverlayIcon.Timelapse ? Visibility.Visible : Visibility.Collapsed;
+        GlyphIcon.Visibility = icon is OverlayIcon.Screen or OverlayIcon.Check or OverlayIcon.Timelapse or OverlayIcon.Warning ? Visibility.Visible : Visibility.Collapsed;
         if (CatIcon.Visibility == Visibility.Visible) IconBox.Background = System.Windows.Media.Brushes.Transparent;
+        else if (icon == OverlayIcon.Warning) IconBox.Background = new SolidColorBrush(Utils.AppIcon.Overload);
         else IconBox.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "AccentBrush");
+        if (icon == OverlayIcon.Warning) GlyphIcon.Foreground = System.Windows.Media.Brushes.Black;
+        else GlyphIcon.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "OnAccentBrush");
         GlyphIcon.Text = icon switch
         {
             OverlayIcon.Screen => "",
             OverlayIcon.Timelapse => "\uE916",
+            OverlayIcon.Warning => "\uE7BA",
             _ => "",
         };
     }

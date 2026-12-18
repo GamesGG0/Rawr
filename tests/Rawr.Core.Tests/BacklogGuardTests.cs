@@ -6,10 +6,10 @@ public class BacklogGuardTests
 {
     private const long Minute = 60_000;
 
-    private static BacklogAction Behind(BacklogGuard guard, long now)
+    private static BacklogAction Behind(BacklogGuard guard, long now, bool canLower)
     {
-        Assert.Equal(BacklogAction.None, guard.Observe(10, now));
-        return guard.Observe(10, now + 5_000);
+        Assert.Equal(BacklogAction.None, guard.Observe(10, now, canLower));
+        return guard.Observe(10, now + 5_000, canLower);
     }
 
     [Fact]
@@ -17,35 +17,33 @@ public class BacklogGuardTests
     {
         var guard = new BacklogGuard();
 
-        Assert.Equal(BacklogAction.None, guard.Observe(10, 0));
-        Assert.Equal(BacklogAction.None, guard.Observe(0.2, 5_000));
-        Assert.Equal(BacklogAction.None, guard.Observe(10, 10_000));
+        Assert.Equal(BacklogAction.None, guard.Observe(10, 0, canLower: true));
+        Assert.Equal(BacklogAction.None, guard.Observe(0.2, 5_000, canLower: true));
+        Assert.Equal(BacklogAction.None, guard.Observe(10, 10_000, canLower: true));
     }
 
     [Fact]
-    public void RestartsFirstThenLowersWhenItHappensAgain()
+    public void OnlyWarnsAndRarelyWhenItMayNotLower()
     {
         var guard = new BacklogGuard();
 
-        Assert.Equal(BacklogAction.Restart, Behind(guard, 0));
-        Assert.Equal(BacklogAction.Lower, Behind(guard, Minute));
-        Assert.Equal(BacklogAction.Lower, Behind(guard, 2 * Minute));
-        Assert.Equal(BacklogAction.Restart, Behind(guard, 3 * Minute));
-        Assert.Equal(BacklogGuard.MaxLevel, guard.Level);
-    }
-
-    [Fact]
-    public void GoesBackUpAfterAQuietStretch()
-    {
-        var guard = new BacklogGuard();
-        Behind(guard, 0);
-        Behind(guard, Minute);
-
-        Assert.Equal(BacklogAction.None, guard.Observe(0, 20 * Minute));
-        Assert.Equal(BacklogAction.Raise, guard.Observe(0, 40 * Minute));
+        Assert.Equal(BacklogAction.Warn, Behind(guard, 0, canLower: false));
+        Assert.Equal(BacklogAction.None, Behind(guard, Minute, canLower: false));
+        Assert.Equal(BacklogAction.Warn, Behind(guard, 40 * Minute, canLower: false));
         Assert.Equal(0, guard.Level);
     }
 
+    [Fact]
+    public void LowersStepByStepAndThenWarns()
+    {
+        var guard = new BacklogGuard();
+
+        Assert.Equal(BacklogAction.Lower, Behind(guard, 0, canLower: true));
+        Assert.Equal(BacklogAction.Lower, Behind(guard, Minute, canLower: true));
+        Assert.Equal(BacklogAction.Warn, Behind(guard, 2 * Minute, canLower: true));
+        Assert.Equal(BacklogAction.None, guard.Observe(0, 90 * Minute, canLower: true));
+        Assert.Equal(BacklogGuard.MaxLevel, guard.Level);
+    }
     [Fact]
     public void ReliefHalvesTheFrameRateBeforeTheResolution()
     {

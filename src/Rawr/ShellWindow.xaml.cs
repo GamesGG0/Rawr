@@ -309,6 +309,7 @@ public partial class ShellWindow : Window
             switch (overlay)
             {
                 case "ready": notices.ShowReady(); break;
+                case "behind": notices.ShowWarning(Loc.T("rec.behind.title"), Loc.T("rec.behind.card.warning")); break;
                 case "screen": notices.ShowScreen(); break;
                 case "game": notices.ShowGame(Imaging.CreateBitmapSourceFromHIcon(System.Drawing.SystemIcons.Application.Handle, Int32Rect.Empty, System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions())); break;
                 case "saved": notices.ShowSaved(1080); break;
