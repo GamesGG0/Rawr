@@ -216,14 +216,7 @@ public partial class EditorView : UserControl
 
     private void RequestBack()
     {
-        if (HasUnsavedChanges)
-        {
-            var text = Loc.T("editor.leave.unsaved");
-            var answer = HostWindow is { } owner
-                ? MessageBox.Show(owner, text, "Rawr", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
-                : MessageBox.Show(text, "Rawr", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-            if (answer != MessageBoxResult.Yes) return;
-        }
+        if (!ConfirmDiscardChanges()) return;
 
         ExitFullscreen();
         BackRequested?.Invoke();
@@ -380,7 +373,7 @@ public partial class EditorView : UserControl
             _savedState = EditState();
             _hintPending = true;
 
-            if (HostWindow is { } window) window.Title = $"{info.FileName} — Rawr";
+            if (HostWindow is { } window) window.Title = $"{info.FileName} · Rawr";
             _settings.LastOpenFolder = Path.GetDirectoryName(path);
             _settings.Save();
             UpdateEncoderText();
@@ -980,6 +973,8 @@ public partial class EditorView : UserControl
                 SplitAtPlayhead();
                 break;
             case Key.Delete:
+                if (!e.IsRepeat) _ = DeleteCurrentAsync();
+                break;
             case Key.Back:
                 ToggleCurrentPart();
                 break;
@@ -1007,10 +1002,14 @@ public partial class EditorView : UserControl
                 TogglePlay();
                 break;
             case Key.Left:
+                _ = ShowNeighbourAsync(-1);
+                break;
+            case Key.Right:
+                _ = ShowNeighbourAsync(1);
+                break;
             case Key.J:
                 SeekTo(_vm.Position - step, exact: true);
                 break;
-            case Key.Right:
             case Key.L:
                 SeekTo(_vm.Position + step, exact: true);
                 break;

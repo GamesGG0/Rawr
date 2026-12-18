@@ -60,7 +60,7 @@ public sealed class TrayIcon : IDisposable
             RecorderState.Error => Loc.F("tray.error", error ?? string.Empty),
             _ => Loc.T("tray.paused"),
         };
-        var text = $"Rawr — {status}";
+        var text = $"Rawr · {status}";
         _icon.Text = text.Length > 127 ? text[..127] : text;
 
         var items = new List<TrayMenuItem>

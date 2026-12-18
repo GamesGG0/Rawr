@@ -30,6 +30,7 @@
                         <TextBlock Text="&#xE714;" FontFamily="{StaticResource IconFont}" FontSize="26"
                                    Foreground="{DynamicResource WaveformDimBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
+                        <Grid x:Name="PreviewHost" ClipToBounds="True"/>
                     </Grid>
                 </Border>
 

@@ -51,8 +51,14 @@
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="28,0,16,0" VerticalAlignment="Center"
                             Visibility="{Binding HasFile, Converter={StaticResource BoolToVis}}">
-                    <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" MaxWidth="400"
-                               TextTrimming="CharacterEllipsis" ToolTip="{Binding FilePath}"/>
+                    <TextBlock x:Name="FileNameText" Text="{Binding FileName}" FontWeight="SemiBold" MaxWidth="400" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding FilePath}" Cursor="IBeam" Background="Transparent"
+                               MouseLeftButtonUp="OnFileNameClick"/>
+                    <TextBox x:Name="FileNameBox" Style="{StaticResource InputBox}" FontWeight="SemiBold" Width="360" Visibility="Collapsed"
+                             VerticalAlignment="Center" KeyDown="OnFileNameKeyDown" LostKeyboardFocus="OnFileNameLostFocus"/>
+                    <Button Style="{StaticResource IconButton}" Margin="8,0,0,0" Click="OnDeleteFileClick" Focusable="False"
+                            Content="&#xE74D;" Foreground="{DynamicResource DangerBrush}" VerticalAlignment="Center"
+                            ToolTip="{l:T editor.deleteClip.tip}"/>
                 </StackPanel>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal">
@@ -216,7 +222,7 @@
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock x:Name="RemovePartGlyph" Text="&#xE74D;" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center"/>
                                     <TextBlock x:Name="RemovePartText" Text="{l:T editor.removePart}" Margin="8,0,0,0" VerticalAlignment="Center"/>
-                                    <Border Style="{StaticResource KeyCap}" Margin="10,0,0,0"><TextBlock Text="{l:T key.delete}"/></Border>
+                                    <Border Style="{StaticResource KeyCap}" Margin="10,0,0,0"><TextBlock Text="{l:T key.back}"/></Border>
                                 </StackPanel>
                             </Button>
                             <TextBlock Text="{l:T editor.speed}" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="10,0,8,0"/>

@@ -22,6 +22,8 @@ public sealed class AppSettings
 
     public bool SendOriginalToRecycleBin { get; set; } = true;
 
+    public bool ConfirmClipDelete { get; set; } = true;
+
     public string? LastOpenFolder { get; set; }
 
     public AppLanguage? Language { get; set; }

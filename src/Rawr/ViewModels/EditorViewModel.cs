@@ -419,6 +419,26 @@ public sealed class EditorViewModel : ObservableObject
         OnPropertyChanged(nameof(NoAudio));
     }
 
+    public void Renamed(MediaInfo info)
+    {
+        _media = info;
+        FilePath = info.FilePath;
+        FileName = info.FileName;
+    }
+
+    public void Unload()
+    {
+        Tracks.Clear();
+        VisibleTracks.Clear();
+        _media = null;
+        FilePath = string.Empty;
+        FileName = string.Empty;
+        FileDetails = string.Empty;
+        IsPlaying = false;
+        HasFile = false;
+        OnPropertyChanged(nameof(NoAudio));
+    }
+
     public static string FormatSize(long bytes) => bytes switch
     {
         >= 1L << 30 => string.Create(Loc.Instance.Culture, $"{bytes / (double)(1L << 30):0.0} GB"),

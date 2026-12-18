@@ -50,6 +50,7 @@ public sealed class SettingsViewModel : ObservableObject
         _originalAccent = _accent = settings.Accent;
         _userName = settings.UserName ?? string.Empty;
         _showOverlay = settings.ShowOverlay;
+        _confirmClipDelete = settings.ConfirmClipDelete;
         _showOverlayInCaptures = settings.ShowOverlayInCaptures;
         _showDiscordPresence = settings.ShowDiscordPresence;
         _iconColor = settings.IconColor;
@@ -161,6 +162,10 @@ public sealed class SettingsViewModel : ObservableObject
     public string UserName { get => _userName; set => Set(ref _userName, value ?? string.Empty); }
 
     public bool ShowOverlay { get => _showOverlay; set => Set(ref _showOverlay, value); }
+
+    private bool _confirmClipDelete;
+
+    public bool ConfirmClipDelete { get => _confirmClipDelete; set => Set(ref _confirmClipDelete, value); }
 
     public bool ShowOverlayInCaptures { get => _showOverlayInCaptures; set => Set(ref _showOverlayInCaptures, value); }
 
@@ -639,6 +644,7 @@ public sealed class SettingsViewModel : ObservableObject
         settings.Accent = _accent;
         settings.UserName = _userName.Trim();
         settings.ShowOverlay = _showOverlay;
+        settings.ConfirmClipDelete = _confirmClipDelete;
         settings.ShowOverlayInCaptures = _showOverlayInCaptures;
         settings.ShowDiscordPresence = _showDiscordPresence;
         settings.IconColor = _iconColor;
