@@ -920,8 +920,8 @@ public partial class App : Application
         if (_gameSince == default) _gameSince = DateTimeOffset.UtcNow;
         var icons = DiscordIcons;
         _discord.Show(new Core.Discord.PresenceInfo(
-            Loc.F("discord.name", cached.Name),
-            Loc.F("discord.state", HotkeyText),
+            $"{cached.Name} with Rawr",
+            "Recording",
             _gameSince)
         {
             GameName = cached.Name,

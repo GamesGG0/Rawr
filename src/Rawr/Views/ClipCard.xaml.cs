@@ -45,6 +45,37 @@ public partial class ClipCard : UserControl
             UpdateChrome();
             StopPreview();
         };
+        Card.PreviewMouseLeftButtonDown += (_, e) => _pressed = OnControl(e.OriginalSource) ? null : e.GetPosition(Card);
+        Card.PreviewMouseLeftButtonUp += (_, _) => _pressed = null;
+        Card.PreviewMouseMove += OnDragMove;
+    }
+
+    private Point? _pressed;
+
+    // The buttons and the name box keep their own mouse gestures.
+    private bool OnControl(object source)
+    {
+        for (var node = source as DependencyObject; node is not null && node != Card; node = VisualTreeHelper.GetParent(node))
+        {
+            if (node is System.Windows.Controls.Primitives.ButtonBase or TextBox) return true;
+        }
+
+        return false;
+    }
+
+    private void OnDragMove(object sender, MouseEventArgs e)
+    {
+        if (_pressed is not { } from || e.LeftButton != MouseButtonState.Pressed) return;
+        var moved = e.GetPosition(Card) - from;
+        if (Math.Abs(moved.X) < SystemParameters.MinimumHorizontalDragDistance
+            && Math.Abs(moved.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+
+        _pressed = null;
+        if (Item is not { } item || !File.Exists(item.FilePath)) return;
+        StopPreview();
+
+        // Copy only: dropping on a folder must never move the clip out of the library.
+        DragDrop.DoDragDrop(Card, new DataObject(DataFormats.FileDrop, new[] { item.FilePath }), DragDropEffects.Copy);
     }
 
     private void StartPreview()

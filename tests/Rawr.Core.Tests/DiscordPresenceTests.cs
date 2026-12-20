@@ -21,7 +21,7 @@ public class DiscordPresenceTests
     public void Activity_NamesTheGame_SoDiscordSaysPlayingGameWithRawr()
     {
         var since = new DateTimeOffset(2026, 12, 5, 12, 0, 0, TimeSpan.Zero);
-        var json = DiscordPresence.ActivityJson(new PresenceInfo("Geometry Dash with Rawr", "Recording · F8 saves a clip", since), 42, "n1");
+        var json = DiscordPresence.ActivityJson(new PresenceInfo("Geometry Dash with Rawr", "Recording", since), 42, "n1");
 
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
@@ -30,7 +30,7 @@ public class DiscordPresenceTests
         var activity = root.GetProperty("args").GetProperty("activity");
         Assert.Equal("Geometry Dash with Rawr", activity.GetProperty("name").GetString());
         Assert.Equal("Geometry Dash with Rawr", activity.GetProperty("details").GetString());
-        Assert.Equal("Recording · F8 saves a clip", activity.GetProperty("state").GetString());
+        Assert.Equal("Recording", activity.GetProperty("state").GetString());
         Assert.Equal(2, activity.GetProperty("status_display_type").GetInt32());
         Assert.Equal(since.ToUnixTimeSeconds(), activity.GetProperty("timestamps").GetProperty("start").GetInt64());
     }

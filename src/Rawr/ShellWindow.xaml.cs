@@ -28,6 +28,10 @@ public partial class ShellWindow : Window
     private bool _syncing;
     private readonly System.Windows.Threading.DispatcherTimer _timelapseClock = new() { Interval = TimeSpan.FromSeconds(1) };
 
+    private readonly System.Windows.Threading.DispatcherTimer _loadClock = new() { Interval = TimeSpan.FromSeconds(2) };
+    private readonly Core.Diagnostics.EncoderLoad _encoderLoad = new();
+    private bool _readingLoad;
+
     public ShellWindow(ShellPage page)
     {
         InitializeComponent();
@@ -43,6 +47,13 @@ public partial class ShellWindow : Window
         };
 
         _timelapseClock.Tick += (_, _) => UpdateRecorderStatus();
+        _loadClock.Tick += async (_, _) => await UpdateEncoderLoadAsync();
+        _loadClock.Start();
+        Closed += (_, _) =>
+        {
+            _loadClock.Stop();
+            _encoderLoad.Dispose();
+        };
         Closed += (_, _) => _timelapseClock.Stop();
         UpdateRecorderStatus();
         Navigate(page);
@@ -187,6 +198,28 @@ public partial class ShellWindow : Window
         RecToggle.Visibility = recorder is null ? Visibility.Collapsed : Visibility.Visible;
         UpdateCapturePill(state);
         UpdateUpdateButton();
+    }
+
+    private async Task UpdateEncoderLoadAsync()
+    {
+        if (_readingLoad) return;
+        var recording = App.Instance.Recorder is { State: RecorderState.Recording };
+        if (!recording || !IsVisible || WindowState == WindowState.Minimized || IsEditorOpen)
+        {
+            if (!recording) LoadPanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        _readingLoad = true;
+        var load = await Task.Run(_encoderLoad.Read);
+        _readingLoad = false;
+        if (load is not { } percent || App.Instance.Recorder is not { State: RecorderState.Recording } recorder) return;
+
+        LoadText.Text = Loc.F("side.rec.load", (int)Math.Round(percent));
+        LoadBar.Background = (Brush)FindResource(recorder.Overloaded || percent >= 90 ? "DangerBrush" : "AccentBrush");
+        LoadPanel.Visibility = Visibility.Visible;
+        LoadPanel.UpdateLayout();
+        LoadBar.Width = ((FrameworkElement)LoadBar.Parent).ActualWidth * percent / 100;
     }
 
     private void UpdateUpdateButton()
