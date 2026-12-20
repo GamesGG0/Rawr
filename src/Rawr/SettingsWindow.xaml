@@ -182,6 +182,10 @@
                         </Border>
 
                         <Border Style="{StaticResource SettingTile}">
+                            <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.hoverPreviews}" IsChecked="{Binding HoverPreviews}"/>
+                        </Border>
+
+                        <Border Style="{StaticResource SettingTile}">
                             <StackPanel>
                                 <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.overlay}" IsChecked="{Binding ShowOverlay}"/>
                                 <TextBlock Text="{l:T settings.overlay.hint}" Style="{StaticResource Hint}" Margin="46,4,0,0"/>

@@ -396,11 +396,6 @@ public sealed class EditorViewModel : ObservableObject
             if (!track.IsHidden) VisibleTracks.Add(track);
         }
 
-        if (Tracks.Any(t => TrackNames.IsDesktop(t.Info.Title)))
-        {
-            foreach (var discord in Tracks.Where(t => TrackNames.IsDiscord(t.Info.Title))) discord.Volume = 0;
-        }
-
         _media = info;
         FilePath = info.FilePath;
         FileName = info.FileName;

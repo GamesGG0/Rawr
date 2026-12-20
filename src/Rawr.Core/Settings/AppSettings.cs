@@ -24,6 +24,8 @@ public sealed class AppSettings
 
     public bool ConfirmClipDelete { get; set; } = true;
 
+    public bool HoverPreviews { get; set; } = true;
+
     public string? LastOpenFolder { get; set; }
 
     public AppLanguage? Language { get; set; }

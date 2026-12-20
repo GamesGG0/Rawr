@@ -81,7 +81,7 @@ public partial class ClipCard : UserControl
     private void StartPreview()
     {
         _hover.Stop();
-        if (_preview is not null || NameBox.IsVisible || Item is not { } item || !File.Exists(item.FilePath)) return;
+        if (!App.Instance.Settings.HoverPreviews || _preview is not null || NameBox.IsVisible || Item is not { } item || !File.Exists(item.FilePath)) return;
 
         var preview = new MediaElement
         {

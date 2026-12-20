@@ -51,6 +51,7 @@ public sealed class SettingsViewModel : ObservableObject
         _userName = settings.UserName ?? string.Empty;
         _showOverlay = settings.ShowOverlay;
         _confirmClipDelete = settings.ConfirmClipDelete;
+        _hoverPreviews = settings.HoverPreviews;
         _showOverlayInCaptures = settings.ShowOverlayInCaptures;
         _showDiscordPresence = settings.ShowDiscordPresence;
         _iconColor = settings.IconColor;
@@ -164,8 +165,11 @@ public sealed class SettingsViewModel : ObservableObject
     public bool ShowOverlay { get => _showOverlay; set => Set(ref _showOverlay, value); }
 
     private bool _confirmClipDelete;
+    private bool _hoverPreviews;
 
     public bool ConfirmClipDelete { get => _confirmClipDelete; set => Set(ref _confirmClipDelete, value); }
+
+    public bool HoverPreviews { get => _hoverPreviews; set => Set(ref _hoverPreviews, value); }
 
     public bool ShowOverlayInCaptures { get => _showOverlayInCaptures; set => Set(ref _showOverlayInCaptures, value); }
 
@@ -645,6 +649,7 @@ public sealed class SettingsViewModel : ObservableObject
         settings.UserName = _userName.Trim();
         settings.ShowOverlay = _showOverlay;
         settings.ConfirmClipDelete = _confirmClipDelete;
+        settings.HoverPreviews = _hoverPreviews;
         settings.ShowOverlayInCaptures = _showOverlayInCaptures;
         settings.ShowDiscordPresence = _showDiscordPresence;
         settings.IconColor = _iconColor;
