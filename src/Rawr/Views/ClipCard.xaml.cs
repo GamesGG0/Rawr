@@ -7,6 +7,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Rawr.Core.Diagnostics;
+using Rawr.Core.Localization;
 using Rawr.ViewModels;
 
 namespace Rawr.Views;
@@ -232,6 +233,19 @@ public partial class ClipCard : UserControl
     {
         if (Item is not { } item) return;
         StopPreview();
+
+        var settings = App.Instance.Settings;
+        if (settings.ConfirmClipDelete)
+        {
+            if (!ConfirmWindow.Ask(Window.GetWindow(this), Loc.T("confirm.delete.title"), Loc.F("confirm.delete.body", Path.GetFileName(item.FilePath)),
+                    Loc.T("confirm.delete.accept"), out var dontAsk)) return;
+            if (dontAsk)
+            {
+                settings.ConfirmClipDelete = false;
+                settings.Save();
+            }
+        }
+
         await App.Instance.Clips.DeleteAsync(item);
     }
 }
