@@ -93,6 +93,7 @@ public partial class App : Application
         IReadOnlyList<string> migrated = debugRun ? [] : LegacyMigration.MoveAppData();
         Settings = AppSettings.Load(settingsPath);
         Reporter = new ErrorReporter(() => !debugRun && Settings.SendErrorReports);
+        StartUiWatchdog();
 #if DEBUG
         if (args.Contains("--debug-report-test"))
         {
@@ -230,6 +231,18 @@ public partial class App : Application
     {
         if (_singleInstance is not null) Reporter?.EndSession();
         base.OnSessionEnding(e);
+    }
+
+    private System.Threading.Timer? _watchdogCheck;
+    private DispatcherTimer? _watchdogBeat;
+
+    private void StartUiWatchdog()
+    {
+        var watchdog = new UiWatchdog(Log.Warn, () => $"recorder {Recorder?.State.ToString() ?? "off"}");
+        _watchdogBeat = new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Normal,
+            (_, _) => watchdog.Beat(Environment.TickCount64), Dispatcher);
+        _watchdogBeat.Start();
+        _watchdogCheck = new System.Threading.Timer(_ => watchdog.Check(Environment.TickCount64), null, 1000, 1000);
     }
 
     protected override void OnExit(ExitEventArgs e)
