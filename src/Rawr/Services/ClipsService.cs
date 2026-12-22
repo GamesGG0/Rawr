@@ -78,10 +78,12 @@ public sealed class ClipsService
             .ToList());
         var existing = _all.ToDictionary(i => (i.FilePath.ToLowerInvariant(), i.File.Size));
         var favorites = new HashSet<string>(_settings.Favorites, StringComparer.OrdinalIgnoreCase);
+        var edits = Path.TrimEndingDirectorySeparator(ClipFolders.Edits(folder)) + Path.DirectorySeparatorChar;
         _all = clips.Select(c =>
         {
             var item = existing.TryGetValue((c.FilePath.ToLowerInvariant(), c.Size), out var known) ? known : new ClipItemViewModel(c);
             item.IsFavorite = favorites.Contains(c.FilePath);
+            item.IsEdit = c.FilePath.StartsWith(edits, StringComparison.OrdinalIgnoreCase);
             return item;
         }).ToList();
 

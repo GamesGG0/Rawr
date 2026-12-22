@@ -36,6 +36,8 @@ public sealed class ClipItemViewModel(ClipFile file) : ObservableObject
         }
     }
 
+    public bool IsEdit { get; set; }
+
     public bool HasSource => Source is not null;
 
     public ImageSource? SourceIcon => Source is { Kind: not ClipSourceKind.Screen, ExePath: { } exe } ? Services.OpenWindows.IconOf(exe) : null;
@@ -125,8 +127,18 @@ public sealed class GalleryViewModel : ObservableObject
     private string _emptyBody = string.Empty;
     private string? _toast;
     private bool _toastIsError;
+    private bool _editsOnly;
 
     public ObservableCollection<ClipRow> Rows { get; } = [];
+
+    public bool EditsOnly
+    {
+        get => _editsOnly;
+        set
+        {
+            if (Set(ref _editsOnly, value)) Rebuild();
+        }
+    }
 
     public string Search
     {
@@ -187,6 +199,7 @@ public sealed class GalleryViewModel : ObservableObject
     private void Rebuild()
     {
         IEnumerable<ClipItemViewModel> query = _all;
+        if (_editsOnly) query = query.Where(i => i.IsEdit);
         if (!string.IsNullOrWhiteSpace(_search))
         {
             query = query.Where(i => i.Name.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase));

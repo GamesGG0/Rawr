@@ -23,6 +23,7 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="300"/>
                 <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
             <Grid>
@@ -42,7 +43,11 @@
                                  IsChecked="{Binding Sort, Converter={StaticResource EnumBool}, ConverterParameter=Largest}"/>
                 </StackPanel>
             </Border>
-            <TextBlock Grid.Column="2" Text="{Binding Summary}" Foreground="{DynamicResource TextMutedBrush}"
+            <Border Grid.Column="2" Style="{StaticResource SegmentHost}" Margin="8,0,0,0">
+                <ToggleButton Style="{StaticResource SegmentToggle}" Content="{l:T gallery.filter.edits}" ToolTip="{l:T gallery.filter.edits.tip}"
+                              IsChecked="{Binding EditsOnly}"/>
+            </Border>
+            <TextBlock Grid.Column="3" Text="{Binding Summary}" Foreground="{DynamicResource TextMutedBrush}"
                        HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="12,0,0,0"/>
         </Grid>
 
