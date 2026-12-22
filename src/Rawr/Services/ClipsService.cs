@@ -24,6 +24,7 @@ public sealed class ClipsService
     private readonly HashSet<ClipItemViewModel> _withThumbnail = [];
     private readonly DispatcherTimer _refreshTimer;
     private List<ClipItemViewModel> _all = [];
+    private List<ClipItemViewModel> _videos = [];
     private FileSystemWatcher? _watcher;
     private readonly List<FileSystemWatcher> _linkedWatchers = [];
     private string _linkedKey = string.Empty;
@@ -50,13 +51,15 @@ public sealed class ClipsService
 
     public event Action<string, bool>? Notice;
 
-    public IReadOnlyList<ClipItemViewModel> All => _all;
+    public IReadOnlyList<ClipItemViewModel> All => _videos;
+
+    public IReadOnlyList<ClipItemViewModel> Gallery => _all;
 
     public IReadOnlyList<ClipItemViewModel> Favorites => _all.Where(c => c.IsFavorite).ToList();
 
     public string Folder => _folder;
 
-    public long TotalBytes => _all.Sum(c => c.File.Size);
+    public long TotalBytes => _videos.Sum(c => c.File.Size);
 
     public bool IsLoaded { get; private set; }
 
@@ -72,6 +75,7 @@ public sealed class ClipsService
         var clips = await Task.Run(() => ClipLibrary.Scan(folder)
             .Concat(ClipLibrary.Scan(ClipFolders.Clips(folder), recursive: true))
             .Concat(ClipLibrary.Scan(ClipFolders.Edits(folder), recursive: true))
+            .Concat(ClipLibrary.ScanImages(ClipFolders.Screenshots(folder)))
             .Concat(linked.SelectMany(f => ClipLibrary.Scan(f, recursive: true)))
             .DistinctBy(c => c.FilePath.ToLowerInvariant())
             .OrderByDescending(c => c.Created)
@@ -89,6 +93,8 @@ public sealed class ClipsService
             item.InEditsFolder = c.FilePath.StartsWith(edits, StringComparison.OrdinalIgnoreCase);
             return item;
         }).ToList();
+
+        _videos = _all.Where(i => !i.IsImage).ToList();
 
         if (fresh.Count > 0)
         {
@@ -173,6 +179,7 @@ public sealed class ClipsService
         {
             await Task.Run(() => RecycleBin.Send(item.FilePath));
             _all.Remove(item);
+            _videos.Remove(item);
             _withThumbnail.Remove(item);
             if (_settings.Favorites.RemoveAll(p => string.Equals(p, item.FilePath, StringComparison.OrdinalIgnoreCase)) > 0) _settings.Save();
             Changed?.Invoke();
@@ -209,7 +216,7 @@ public sealed class ClipsService
 
     private async Task LoadPreviewAsync(ClipItemViewModel item)
     {
-        if (_ffmpeg is null || _ffprobe is null) return;
+        if (!item.IsImage && (_ffmpeg is null || _ffprobe is null)) return;
         try
         {
             await _thumbnailSlots.WaitAsync();
@@ -217,7 +224,16 @@ public sealed class ClipsService
             {
                 if (item.VisibleCount == 0) return;
 
-                var preview = await ClipLibrary.GetPreviewAsync(_ffmpeg, _ffprobe, item.File);
+                if (item.IsImage)
+                {
+                    item.Source ??= await Task.Run(() => ClipSourceStore.Read(item.FilePath));
+                    item.Thumbnail = await Task.Run(() => LoadBitmap(item.FilePath));
+                    _withThumbnail.Add(item);
+                    TrimThumbnails();
+                    return;
+                }
+
+                var preview = await ClipLibrary.GetPreviewAsync(_ffmpeg!, _ffprobe!, item.File);
                 item.Duration = preview.Duration;
                 item.Source ??= await Task.Run(() => ClipSourceStore.Read(item.FilePath));
                 if (preview.ThumbnailPath is { } path)

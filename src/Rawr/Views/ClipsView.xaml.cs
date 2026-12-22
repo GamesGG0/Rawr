@@ -47,7 +47,7 @@ public partial class ClipsView : UserControl
     private void Update()
     {
         var clips = App.Instance.Clips;
-        var list = FavoritesOnly ? clips.Favorites : clips.All;
+        var list = FavoritesOnly ? clips.Favorites : clips.Gallery;
         var scroller = Scroller;
         var offset = scroller?.VerticalOffset ?? 0;
         _vm.SetClips(list);

@@ -82,7 +82,7 @@ public partial class ClipCard : UserControl
     private void StartPreview()
     {
         _hover.Stop();
-        if (!App.Instance.Settings.HoverPreviews || _preview is not null || NameBox.IsVisible || Item is not { } item || !File.Exists(item.FilePath)) return;
+        if (Item?.IsImage == true || !App.Instance.Settings.HoverPreviews || _preview is not null || NameBox.IsVisible || Item is not { } item || !File.Exists(item.FilePath)) return;
 
         var preview = new MediaElement
         {
@@ -170,7 +170,21 @@ public partial class ClipCard : UserControl
     {
         if (e.Handled || NameBox.IsVisible) return;
         StopPreview();
-        if (Item is { } item) App.Instance.ShowEditor(item.FilePath);
+        if (Item is not { } item) return;
+        if (item.IsImage) OpenImage(item.FilePath);
+        else App.Instance.ShowEditor(item.FilePath);
+    }
+
+    private static void OpenImage(string path)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is Win32Exception or IOException)
+        {
+            Log.Warn($"Could not open {Path.GetFileName(path)}: {ex.Message}");
+        }
     }
 
     private void OnNameClick(object sender, MouseButtonEventArgs e)

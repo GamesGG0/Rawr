@@ -41,7 +41,7 @@ public partial class HomeView : UserControl
         SaveNowSub.Text = Loc.F("home.quick.save.sub", app.HotkeyText, seconds);
         SaveNowButton.IsEnabled = app.Recorder?.State == RecorderState.Recording;
 
-        var recent = clips.All.Take(RecentCount).ToList();
+        var recent = clips.Gallery.Take(RecentCount).ToList();
         RecentList.ItemsSource = recent;
         RecentEmpty.Text = Loc.F("home.recent.empty", app.HotkeyText);
         RecentEmpty.Visibility = recent.Count == 0 && clips.IsLoaded ? Visibility.Visible : Visibility.Collapsed;

@@ -430,6 +430,8 @@ public partial class App : Application
         {
             var path = await ScreenshotService.CaptureAsync(ClipFolders.Screenshots(settings.ResolvedClipsFolder), stem);
             Log.Info($"Screenshot saved to {path}");
+            ClipSourceStore.Write(path, source);
+            Clips.ScheduleRefresh();
             if (settings.PlaySounds) Sounds?.Play(ClipSound.Saved, settings.SavedSoundPreset, settings.SavedSoundPath, settings.SoundVolume);
             if (Overlay.Enabled) Overlay.ShowScreenshotSaved();
             else _tray?.Notify(Loc.T("screenshot.saved.title"), Loc.F("screenshot.saved.body", Path.GetFileName(path)), () => RevealFile(path));

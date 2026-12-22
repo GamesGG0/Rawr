@@ -36,6 +36,8 @@ public sealed class ClipItemViewModel(ClipFile file) : ObservableObject
         }
     }
 
+    public bool IsImage => ClipLibrary.IsImage(File.FilePath);
+
     public bool InEditsFolder { get; set; }
 
     public bool MarkedEdited { get; set; }

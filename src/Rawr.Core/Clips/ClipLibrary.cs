@@ -18,6 +18,31 @@ public static class ClipLibrary
         ".mp4", ".mkv", ".mov", ".m4v",
     };
 
+    private static readonly HashSet<string> ImageExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".png",
+    };
+
+    public static bool IsImage(string path) => ImageExtensions.Contains(Path.GetExtension(path));
+
+    public static IReadOnlyList<ClipFile> ScanImages(string folder)
+    {
+        if (!Directory.Exists(folder)) return [];
+        try
+        {
+            return new DirectoryInfo(folder).EnumerateFiles()
+                .Where(f => ImageExtensions.Contains(f.Extension) && !f.Name.StartsWith('.'))
+                .Select(f => new ClipFile(f.FullName, Path.GetFileNameWithoutExtension(f.Name), f.CreationTime, f.Length))
+                .OrderByDescending(c => c.Created)
+                .ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Log.Warn($"Could not list screenshots in {folder}: {ex.Message}");
+            return [];
+        }
+    }
+
     public static string DefaultThumbnailDirectory { get; } = Path.Combine(AppPaths.Local, "thumbs");
 
     public static string ThumbnailDirectory { get; set; } = DefaultThumbnailDirectory;

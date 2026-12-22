@@ -36,6 +36,12 @@
 
                 <Border Background="#C8101318" CornerRadius="6" Padding="7,2" Margin="8"
                         HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                        Visibility="{Binding IsImage, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="&#xE722;" FontFamily="{StaticResource IconFont}" FontSize="13" Foreground="White"/>
+                </Border>
+
+                <Border Background="#C8101318" CornerRadius="6" Padding="7,2" Margin="8"
+                        HorizontalAlignment="Right" VerticalAlignment="Bottom"
                         Visibility="{Binding DurationText, Converter={StaticResource NotEmptyToVis}}">
                     <TextBlock Text="{Binding DurationText}" FontSize="11.5" FontWeight="SemiBold" Foreground="White"
                                Typography.NumeralAlignment="Tabular"/>
