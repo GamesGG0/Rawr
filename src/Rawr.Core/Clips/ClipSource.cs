@@ -15,6 +15,31 @@ public sealed record ClipSource(ClipSourceKind Kind, string Name, string? ExePat
 public static class ClipSourceStore
 {
     private const string Stream = ":Rawr.Source";
+    private const string EditedStream = ":Rawr.Edited";
+
+    public static void MarkEdited(string clipPath)
+    {
+        try
+        {
+            File.WriteAllText(clipPath + EditedStream, "1");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            Log.Warn($"Could not mark {Path.GetFileName(clipPath)} as edited: {ex.Message}");
+        }
+    }
+
+    public static bool IsEdited(string clipPath)
+    {
+        try
+        {
+            return File.Exists(clipPath + EditedStream);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
+        {
+            return false;
+        }
+    }
 
     private static readonly JsonSerializerOptions Json = new() { Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() } };
 

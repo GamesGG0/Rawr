@@ -79,13 +79,22 @@ public sealed class ClipsService
         var existing = _all.ToDictionary(i => (i.FilePath.ToLowerInvariant(), i.File.Size));
         var favorites = new HashSet<string>(_settings.Favorites, StringComparer.OrdinalIgnoreCase);
         var edits = Path.TrimEndingDirectorySeparator(ClipFolders.Edits(folder)) + Path.DirectorySeparatorChar;
+        var fresh = new List<ClipItemViewModel>();
         _all = clips.Select(c =>
         {
-            var item = existing.TryGetValue((c.FilePath.ToLowerInvariant(), c.Size), out var known) ? known : new ClipItemViewModel(c);
+            ClipItemViewModel item;
+            if (existing.TryGetValue((c.FilePath.ToLowerInvariant(), c.Size), out var known)) item = known;
+            else fresh.Add(item = new ClipItemViewModel(c));
             item.IsFavorite = favorites.Contains(c.FilePath);
-            item.IsEdit = c.FilePath.StartsWith(edits, StringComparison.OrdinalIgnoreCase);
+            item.InEditsFolder = c.FilePath.StartsWith(edits, StringComparison.OrdinalIgnoreCase);
             return item;
         }).ToList();
+
+        if (fresh.Count > 0)
+        {
+            var marked = await Task.Run(() => fresh.Where(i => !i.InEditsFolder && ClipSourceStore.IsEdited(i.FilePath)).ToList());
+            foreach (var item in marked) item.MarkedEdited = true;
+        }
 
         var missing = _all.Where(i => i.Source is null).ToList();
         if (missing.Count > 0)

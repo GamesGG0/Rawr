@@ -36,7 +36,11 @@ public sealed class ClipItemViewModel(ClipFile file) : ObservableObject
         }
     }
 
-    public bool IsEdit { get; set; }
+    public bool InEditsFolder { get; set; }
+
+    public bool MarkedEdited { get; set; }
+
+    public bool IsEdit => InEditsFolder || MarkedEdited;
 
     public bool HasSource => Source is not null;
 

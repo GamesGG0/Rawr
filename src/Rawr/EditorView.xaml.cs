@@ -782,6 +782,7 @@ public partial class EditorView : UserControl
             }
 
             if (clipSource is not null) ClipSourceStore.Write(finalPath, clipSource);
+            if (overwrite) ClipSourceStore.MarkEdited(finalPath);
             _vm.CloseOverlay();
             var size = EditorViewModel.FormatSize(new FileInfo(finalPath).Length);
             var how = used is null ? string.Empty : $" · {used.DisplayName}";
