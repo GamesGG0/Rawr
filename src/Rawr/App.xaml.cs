@@ -21,6 +21,7 @@ public partial class App : Application
     private HotkeyManager? _hotkeys;
     private HotkeyManager? _timelapseHotkeys;
     private HotkeyManager? _longHotkeys;
+    private HotkeyManager? _screenshotHotkeys;
     private HoldWatcher? _hold;
     private HoldWatcher? _timelapseHold;
     private TrayIcon? _tray;
@@ -254,6 +255,7 @@ public partial class App : Application
         _hotkeys?.Dispose();
         _timelapseHotkeys?.Dispose();
         _longHotkeys?.Dispose();
+        _screenshotHotkeys?.Dispose();
         Recorder?.FinishTimelapseOnExit();
         Recorder?.Dispose();
         Scene?.SaveNow();
@@ -390,6 +392,7 @@ public partial class App : Application
         _hotkeys?.Unregister();
         _timelapseHotkeys?.Unregister();
         _longHotkeys?.Unregister();
+        _screenshotHotkeys?.Unregister();
     }
 
     public void ResumeHotkey() => RegisterHotkey();
@@ -416,6 +419,31 @@ public partial class App : Application
         }
 
         _timelapseHold.Watch(gesture.Key, TimeSpan.FromSeconds(Math.Min(hold, 10)), () => { }, ToggleTimelapse);
+    }
+
+    public async Task TakeScreenshotAsync()
+    {
+        var settings = Settings.Recorder;
+        var source = CurrentClipSource();
+        var stem = ClipNames.Stem(source.Kind == ClipSourceKind.Screen ? "Desktop" : source.Name, DateTime.Now);
+        try
+        {
+            var path = await ScreenshotService.CaptureAsync(ClipFolders.Screenshots(settings.ResolvedClipsFolder), stem);
+            Log.Info($"Screenshot saved to {path}");
+            if (settings.PlaySounds) Sounds?.Play(ClipSound.Saved, settings.SavedSoundPreset, settings.SavedSoundPath, settings.SoundVolume);
+            if (Overlay.Enabled) Overlay.ShowScreenshotSaved();
+            else _tray?.Notify(Loc.T("screenshot.saved.title"), Loc.F("screenshot.saved.body", Path.GetFileName(path)), () => RevealFile(path));
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            Log.Warn($"Could not take a screenshot: {ex.Message}");
+            _tray?.Notify("Rawr", Loc.F("screenshot.failed", ex.Message));
+        }
+    }
+
+    private static void RevealFile(string path)
+    {
+        if (File.Exists(path)) Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
     }
 
     public void OpenClipsFolder()
@@ -620,6 +648,8 @@ public partial class App : Application
         _timelapseHotkeys = new HotkeyManager();
         _timelapseHotkeys.Pressed += OnTimelapseHotkey;
         _timelapseHold = new HoldWatcher(Dispatcher);
+        _screenshotHotkeys = new HotkeyManager();
+        _screenshotHotkeys.Pressed += () => _ = TakeScreenshotAsync();
         Recorder.TimelapseStarted += () =>
         {
             if (Overlay.Enabled) Overlay.ShowTimelapseStarted(TimelapseHotkeyText);
@@ -785,6 +815,14 @@ public partial class App : Application
         {
             _tray?.Notify("Rawr", Loc.F("hotkey.timelapse.failed", Settings.Recorder.TimelapseHotkey));
             Log.Warn($"Could not register timelapse hotkey '{Settings.Recorder.TimelapseHotkey}'");
+        }
+
+        _screenshotHotkeys?.Unregister();
+        if (_screenshotHotkeys is not null && !string.IsNullOrWhiteSpace(Settings.Recorder.ScreenshotHotkey)
+            && (!HotkeyGesture.TryParse(Settings.Recorder.ScreenshotHotkey, out var shot) || !_screenshotHotkeys.Register(shot)))
+        {
+            _tray?.Notify("Rawr", Loc.F("hotkey.screenshot.failed", Settings.Recorder.ScreenshotHotkey));
+            Log.Warn($"Could not register screenshot hotkey '{Settings.Recorder.ScreenshotHotkey}'");
         }
 
         _longHotkeys?.Unregister();

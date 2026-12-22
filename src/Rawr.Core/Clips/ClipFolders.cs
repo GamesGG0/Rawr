@@ -9,6 +9,7 @@ public static partial class ClipFolders
     public const string EditsName = "Edits";
     public const string ScreenName = "Screen Recording";
     public const string OtherName = "Other";
+    public const string ScreenshotsName = "Screenshots";
 
     private static readonly HashSet<string> ClipExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -18,6 +19,8 @@ public static partial class ClipFolders
     public static string Clips(string root) => Path.Combine(root, ClipsName);
 
     public static string Edits(string root) => Path.Combine(root, EditsName);
+
+    public static string Screenshots(string root) => Path.Combine(root, ScreenshotsName);
 
     public static string ForSource(string root, ClipSource? source) => Path.Combine(Clips(root), FolderName(source));
 

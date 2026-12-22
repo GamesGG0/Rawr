@@ -61,7 +61,9 @@ public sealed class RecorderSettings
 
     public string Hotkey { get; set; } = "F8";
 
-    public string TimelapseHotkey { get; set; } = "F9";
+    public string TimelapseHotkey { get; set; } = "F10";
+
+    public string? ScreenshotHotkey { get; set; }
 
     public double TimelapseHoldSeconds { get; set; } = 1;
 
@@ -201,6 +203,18 @@ public sealed class RecorderSettings
             SoundPreset.Custom when !hasFile => fallback,
             _ => chosen.Value,
         };
+    }
+
+    public void ApplyHotkeyDefaults()
+    {
+        if (ScreenshotHotkey is not null) return;
+        bool Uses(string key) =>
+            string.Equals(Hotkey, key, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(TimelapseHotkey, key, StringComparison.OrdinalIgnoreCase)
+            || (LongRecordingEnabled && string.Equals(LongRecordingHotkey, key, StringComparison.OrdinalIgnoreCase));
+
+        if (string.Equals(TimelapseHotkey, "F9", StringComparison.OrdinalIgnoreCase) && !Uses("F10")) TimelapseHotkey = "F10";
+        ScreenshotHotkey = Uses("F9") ? string.Empty : "F9";
     }
 
     public RecorderSettings Clone()

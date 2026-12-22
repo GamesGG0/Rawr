@@ -336,6 +336,24 @@
                             </Grid>
                         </Border>
 
+                        <Border Style="{StaticResource SettingTile}" Tag="{l:T settings.keywords.screenshot}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="220"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{l:T settings.screenshotHotkey}" Style="{StaticResource FieldLabel}" VerticalAlignment="Top" Margin="0,8,0,0"/>
+                                <StackPanel Grid.Column="1">
+                                    <Button x:Name="ScreenshotHotkeyButton" Content="{Binding ScreenshotHotkeyDisplay}" MinWidth="200" HorizontalAlignment="Left"
+                                            FontWeight="SemiBold" Click="OnScreenshotHotkeyClick" LostKeyboardFocus="OnHotkeyLostFocus"
+                                            ToolTip="{l:T settings.screenshotHotkey.tip}"/>
+                                    <TextBlock Text="{Binding ScreenshotHotkeyError}" Style="{StaticResource FieldError}"
+                                               Visibility="{Binding ScreenshotHotkeyError, Converter={StaticResource NotEmptyToVis}}"/>
+                                    <TextBlock Text="{l:T settings.screenshotHotkey.tip}" Style="{StaticResource Hint}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
                         <Border Style="{StaticResource SettingTile}" Tag="{l:T settings.long.keywords}">
                             <StackPanel>
                                 <CheckBox Style="{StaticResource SwitchStyle}" Content="{l:T settings.long}" IsChecked="{Binding LongRecordingEnabled}"/>

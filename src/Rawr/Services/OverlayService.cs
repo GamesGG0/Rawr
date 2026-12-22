@@ -45,6 +45,9 @@ public sealed class OverlayService
     public void ShowTimelapseSaved(TimeSpan real, TimeSpan result) =>
         Show(Loc.T("timelapse.saved.title"), Loc.F("timelapse.saved.sub", Utils.TimeFormat.Spoken(real), Utils.TimeFormat.Spoken(result)), OverlayIcon.Timelapse);
 
+    public void ShowScreenshotSaved() =>
+        Show(Loc.T("screenshot.saved.title"), Loc.T("screenshot.saved.sub"), OverlayIcon.Screen);
+
     public void ShowSaved(uint height)
     {
         var subtitle = height >= 2160 ? Loc.T("overlay.saved.real4k") : Loc.F("overlay.saved.sub", $"{height}p");

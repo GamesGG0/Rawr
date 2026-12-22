@@ -87,6 +87,7 @@ public sealed class AppSettings
         }
 
         settings ??= new AppSettings();
+        settings.Recorder.ApplyHotkeyDefaults();
         settings.FilePath = path;
         return settings;
     }

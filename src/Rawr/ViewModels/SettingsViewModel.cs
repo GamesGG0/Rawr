@@ -22,6 +22,9 @@ public sealed class SettingsViewModel : ObservableObject
     private bool _capturingLongHotkey;
     private string? _longHotkeyError;
     private bool _capturingTimelapseHotkey;
+    private string _screenshotHotkey = string.Empty;
+    private bool _capturingScreenshotHotkey;
+    private string? _screenshotHotkeyError;
     private string _encoderInfo = string.Empty;
     private IReadOnlyList<DeviceOption> _desktopDevices = [];
     private IReadOnlyList<DeviceOption> _microphones = [];
@@ -65,6 +68,9 @@ public sealed class SettingsViewModel : ObservableObject
         _timelapseHotkey = Services.HotkeyGesture.TryParse(settings.Recorder.TimelapseHotkey, out var lapse)
             ? lapse.ToString()
             : settings.Recorder.TimelapseHotkey;
+        _screenshotHotkey = Services.HotkeyGesture.TryParse(settings.Recorder.ScreenshotHotkey, out var shot)
+            ? shot.ToString()
+            : string.Empty;
         ClipLengths =
         [
             .. RecorderSettings.ClipLengthPresets.Select(seconds => new Choice<int>(seconds, () => seconds < 120
@@ -240,6 +246,30 @@ public sealed class SettingsViewModel : ObservableObject
     }
 
     public string TimelapseHotkeyDisplay => CapturingTimelapseHotkey ? Loc.T("settings.hotkey.press") : TimelapseHotkey;
+
+    public string? ScreenshotHotkeyError { get => _screenshotHotkeyError; set => Set(ref _screenshotHotkeyError, value); }
+
+    public string ScreenshotHotkey
+    {
+        get => _screenshotHotkey;
+        set
+        {
+            if (Set(ref _screenshotHotkey, value)) OnPropertyChanged(nameof(ScreenshotHotkeyDisplay));
+        }
+    }
+
+    public bool CapturingScreenshotHotkey
+    {
+        get => _capturingScreenshotHotkey;
+        set
+        {
+            if (Set(ref _capturingScreenshotHotkey, value)) OnPropertyChanged(nameof(ScreenshotHotkeyDisplay));
+        }
+    }
+
+    public string ScreenshotHotkeyDisplay => CapturingScreenshotHotkey
+        ? Loc.T("settings.hotkey.press")
+        : ScreenshotHotkey.Length == 0 ? Loc.T("settings.hotkey.unset") : ScreenshotHotkey;
 
     public bool LongRecordingEnabled
     {
@@ -657,6 +687,7 @@ public sealed class SettingsViewModel : ObservableObject
         settings.SendErrorReports = _sendErrorReports;
         Recorder.Hotkey = Hotkey;
         Recorder.TimelapseHotkey = TimelapseHotkey;
+        Recorder.ScreenshotHotkey = ScreenshotHotkey;
         Recorder.LongRecordingHotkey = LongHotkey;
         (Recorder.StartSound, Recorder.StartSoundPath) = (StartSound.Preset, StartSound.CustomPath);
         (Recorder.SavedSound, Recorder.SavedSoundPath) = (SavedSound.Preset, SavedSound.CustomPath);
@@ -696,6 +727,7 @@ public sealed class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(ReportsHint));
         OnPropertyChanged(nameof(HotkeyDisplay));
         OnPropertyChanged(nameof(TimelapseHotkeyDisplay));
+        OnPropertyChanged(nameof(ScreenshotHotkeyDisplay));
         OnPropertyChanged(nameof(LongHotkeyDisplay));
         OnPropertyChanged(nameof(LongHoldText));
         OnPropertyChanged(nameof(TimelapseHoldText));
