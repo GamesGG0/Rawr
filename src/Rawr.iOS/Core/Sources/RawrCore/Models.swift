@@ -24,11 +24,33 @@ public struct RecorderSettings: Codable, Equatable, Sendable {
 public enum ClipQuality: String, Codable, CaseIterable, Sendable {
     case standard
     case high
+    /// For the larger screens of Macs.
+    case ultra
 
     /// Longest side of the video, in pixels.
-    var longestSide: Int { self == .high ? 1920 : 1280 }
+    var longestSide: Int {
+        switch self {
+        case .standard: 1280
+        case .high: 1920
+        case .ultra: 2560
+        }
+    }
 
-    var bitsPerSecond: Int { self == .high ? 12_000_000 : 6_000_000 }
+    var bitsPerSecond: Int {
+        switch self {
+        case .standard: 6_000_000
+        case .high: 12_000_000
+        case .ultra: 24_000_000
+        }
+    }
+
+    /// The size of the video for a screen of this size, in pixels. Small screens are never enlarged.
+    public func size(fitting screen: CGSize) -> CGSize {
+        let scale = min(1, Double(longestSide) / max(screen.width, screen.height, 1))
+        // H.264 needs even sizes.
+        let even = { (side: Double) in max(2, (side * scale / 2).rounded() * 2) }
+        return CGSize(width: even(screen.width), height: even(screen.height))
+    }
 }
 
 /// How to turn the picture. The screen is always captured upright, so a landscape game needs a quarter turn.

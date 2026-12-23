@@ -70,7 +70,7 @@ public enum RecorderError: LocalizedError {
         switch self {
         case .missingAppGroup:
             "Rawr was installed without its App Group, so the recorder can't reach the app. Reinstall Rawr."
-        case .unsupportedFormat: "This iPhone's screen could not be encoded."
+        case .unsupportedFormat: "This screen could not be encoded."
         case .encoderStopped: "The video encoder stopped."
         case .stoppedFromApp: "You stopped recording from Rawr."
         }
@@ -80,15 +80,12 @@ public enum RecorderError: LocalizedError {
 extension ClipQuality {
     func videoSettings(for format: CMFormatDescription) -> [String: Any] {
         let source = CMVideoFormatDescriptionGetDimensions(format)
-        let longest = Double(max(source.width, source.height))
-        let scale = min(1, Double(longestSide) / longest)
-        // H.264 needs even sizes.
-        let even = { (side: Int32) in max(2, Int((Double(side) * scale / 2).rounded()) * 2) }
+        let size = self.size(fitting: CGSize(width: Int(source.width), height: Int(source.height)))
 
         return [
             AVVideoCodecKey: AVVideoCodecType.h264,
-            AVVideoWidthKey: even(source.width),
-            AVVideoHeightKey: even(source.height),
+            AVVideoWidthKey: Int(size.width),
+            AVVideoHeightKey: Int(size.height),
             AVVideoCompressionPropertiesKey: [
                 AVVideoAverageBitRateKey: bitsPerSecond,
                 AVVideoExpectedSourceFrameRateKey: 60,

@@ -71,6 +71,13 @@ struct RollingBufferTests {
         #expect(!status.isLive(at: now))
     }
 
+    @Test func sizesTheVideoForEveryScreen() {
+        #expect(ClipQuality.high.size(fitting: CGSize(width: 3024, height: 1964)) == CGSize(width: 1920, height: 1246))
+        #expect(ClipQuality.ultra.size(fitting: CGSize(width: 3440, height: 1440)) == CGSize(width: 2560, height: 1072))
+        // Never enlarged, but always even.
+        #expect(ClipQuality.ultra.size(fitting: CGSize(width: 1366, height: 767)) == CGSize(width: 1366, height: 768))
+    }
+
     @Test func settingsSurviveMissingKeys() throws {
         let settings = try JSONDecoder().decode(RecorderSettings.self, from: Data(#"{"clipSeconds":60}"#.utf8))
         #expect(settings.clipSeconds == 60)
