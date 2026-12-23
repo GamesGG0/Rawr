@@ -710,22 +710,29 @@ public partial class App : Application
 
         if (Environment.GetCommandLineArgs().Contains("--updated") || (!debugRun && previous is not null && previous != UpdateService.CurrentVersionText))
         {
+            _justUpdated = true;
             _tray?.Notify(Loc.T("update.done.title"), Loc.F("update.done.body", UpdateService.CurrentVersionText));
         }
     }
 
     private DispatcherTimer? _updateTimer;
     private bool _installingUpdate;
+    private bool _justUpdated;
 
     private void StartUpdateChecks()
     {
         if (!UpdateService.IsConfigured) return;
+        var debugRun = Environment.GetCommandLineArgs().Any(a => a.StartsWith("--debug-", StringComparison.Ordinal));
         Updates.AvailableChanged += OnUpdateAvailable;
         _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(45) };
         _updateTimer.Tick += async (_, _) =>
         {
             _updateTimer.Interval = TimeSpan.FromHours(6);
             if (Settings.CheckForUpdates) await Updates.CheckAsync();
+            if (!debugRun && (Settings.CheckForUpdates || _justUpdated))
+            {
+                await UpdateService.UpdateStreamDeckPluginAsync(StreamDeckPlugin.DefaultFolder, UpdateService.CurrentVersion, UpdateService.StreamDeckPackageUrl);
+            }
         };
         _updateTimer.Start();
     }
